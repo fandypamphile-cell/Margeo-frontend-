@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Margeo</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
+    .container { max-width: 640px; margin: 0 auto; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    h1 { margin: 0 0 6px 0; font-size: 24px; }
+    .sub { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 4px; }
+    input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
+    button { margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: #14532d; color: #86efac; }
+    .client-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
+    .msg { margin-top: 10px; font-size: 14px; padding: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #475569; }
+    .install-banner { display: none; background: #1d4ed8; color: #fff; padding: 12px; border-radius: 12px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="installBanner" class="install-banner">
+      <strong>Installer Margeo sur cet appareil</strong>
+      <button id="installBtn" style="background:#fff;color:#1e3a8a;margin-top:8px;">Installer l'application</button>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h1>Margeo</h1>
+        <span id="apiStatus" class="badge">Connexion...</span>
+      </div>
+      <div class="sub">Gestion des clients & abonnements</div>
+
+      <label for="userIdInput">Identifiant utilisateur (UUID)</label>
+      <input id="userIdInput" type="text" placeholder="Ex: 11111111-1111-1111-1111-111111111111" />
+      <button class="secondary" id="loadClientsBtn">Charger mes clients</button>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px 0;font-size:18px;">Ajouter un client</h2>
+      <form id="clientForm">
+        <label for="nameInput">Nom du client *</label>
+        <input id="nameInput" type="text" required placeholder="Ex: Kouassi Jean" />
+
+        <label for="phoneInput">Téléphone</label>
+        <input id="phoneInput" type="text" placeholder="Ex: +225 07 00 00 00 00" />
+
+        <label for="emailInput">Email</label>
+        <input id="emailInput" type="email" placeholder="Ex: client@exemple.com" />
+
+        <button type="submit">Enregistrer le client</button>
+      </form>
+      <div id="feedback" class="msg" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin:0 0 8px 0;font-size:18px;">Liste des clients</h2>
+      <div id="clientsList"><div class="sub">Aucun client chargé pour le moment.</div></div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://margeo-backend-g1ou.onrender.com";
+    const apiStatus = document.getElementById("apiStatus");
+    const userIdInput = document.getElementById("userIdInput");
+    const clientsList = document.getElementById("clientsList");
+    const feedback = document.getElementById("feedback");
+
+    userIdInput.value = localStorage.getItem("margeo_user_id") || "";
+
+    function showMessage(text, isError = false) {
+      feedback.style.display = "block";
+      feedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
+      feedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
+      feedback.textContent = text;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch(`${API_URL}/api/health`);
+        const data = await res.json();
+        if (res.ok && data.status === "ok") {
+          apiStatus.textContent = "API en ligne";
+        } else {
+          apiStatus.textContent = "API dégradée";
+        }
+      } catch (e) {
+        apiStatus.textContent = "Réveil API...";
+      }
+    }
+
+    async function loadClients() {
+      const userId = userIdInput.value.trim();
+      localStorage.setItem("margeo_user_id", userId);
+      if (!userId) {
+        showMessage("Entre d'abord un identifiant utilisateur (UUID).", true);
+        return;
+      }
+      clientsList.innerHTML = '<div class="sub">Chargement...</div>';
+      try {
+        const res = await fetch(`${API_URL}/api/clients/${encodeURIComponent(userId)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.error || "Erreur de chargement", true);
+          clientsList.innerHTML = '<div class="sub">Impossible de charger les clients.</div>';
+          return;
+        }
+        if (!Array.isArray(data) || data.length === 0) {
+          clientsList.innerHTML = '<div class="sub">Aucun client enregistré pour cet utilisateur.</div>';
+          return;
+        }
+        clientsList.innerHTML = data.map(c => `
+          <div class="client-item">
+            <strong>${c.name || "Sans nom"}</strong><br/>
+            <span class="sub">${c.phone || "Pas de téléphone"} • ${c.email || "Pas d'email"}</span>
+          </div>
+        `).join("");
+      } catch (err) {
+        showMessage("Erreur réseau vers le serveur Margeo.", true);
+      }
+    }
+
+    document.getElementById("loadClientsBtn").addEventListener("click", loadClients);
+
+    document.getElementById("clientForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const user_id = userIdInput.value.trim();
+      const name = document.getElementById("nameInput").value.trim();
+      const phone = document.getElementById("phoneInput").value.trim();
+      const email = document.getElementById("emailInput").value.trim();
+
+      localStorage.setItem("margeo_user_id", user_id);
+      if (!user_id) {
+        showMessage("Entre un identifiant utilisateur (UUID) avant d'ajouter un client.", true);
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_URL}/api/clients`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id, name, phone, email })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showMessage(data.error || "Impossible d'ajouter le client", true);
+          return;
+        }
+        showMessage("Client enregistré avec succès !");
+        document.getElementById("clientForm").reset();
+        loadClients();
+      } catch (err) {
+        showMessage("Erreur réseau lors de l'enregistrement.", true);
+      }
+    });
+
+    let deferredPrompt;
+    const installBanner = document.getElementById("installBanner");
+    const installBtn = document.getElementById("installBtn");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBanner.style.display = "block";
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBanner.style.display = "none";
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+
+    checkHealth();
+    if (userIdInput.value) loadClients();
+  </script>
+</body>
+</html>
