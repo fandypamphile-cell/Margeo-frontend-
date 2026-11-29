@@ -6,6 +6,7 @@
   <title>Margeo</title>
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
@@ -17,10 +18,14 @@
     input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
     button { margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
     button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
+    button.danger { background: #7f1d1d; color: #fecaca; margin-top: 8px; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: #14532d; color: #86efac; }
     .client-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
     .msg { margin-top: 10px; font-size: 14px; padding: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #475569; }
     .install-banner { display: none; background: #1d4ed8; color: #fff; padding: 12px; border-radius: 12px; margin-bottom: 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+    .tab-btn { margin-top: 0; background: #0f172a; color: #94a3b8; border: 1px solid #334155; }
+    .tab-btn.active { background: #22c55e; color: #052e16; border-color: #22c55e; }
   </style>
 </head>
 <body>
@@ -30,49 +35,111 @@
       <button id="installBtn" style="background:#fff;color:#1e3a8a;margin-top:8px;">Installer l'application</button>
     </div>
 
-    <div class="card">
+    <!-- ÉCRAN CONNEXION / INSCRIPTION -->
+    <div id="authCard" class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h1>Margeo</h1>
-        <span id="apiStatus" class="badge">Connexion...</span>
+        <span id="apiStatusAuth" class="badge">Connexion...</span>
       </div>
-      <div class="sub">Gestion des clients & abonnements</div>
+      <div class="sub">Connectez-vous ou créez votre compte gratuitement</div>
 
-      <label for="userIdInput">Identifiant utilisateur (UUID)</label>
-      <input id="userIdInput" type="text" placeholder="Ex: 11111111-1111-1111-1111-111111111111" />
-      <button class="secondary" id="loadClientsBtn">Charger mes clients</button>
-    </div>
+      <div class="tabs">
+        <button type="button" id="tabLogin" class="tab-btn active">Se connecter</button>
+        <button type="button" id="tabSignup" class="tab-btn">Créer un compte</button>
+      </div>
 
-    <div class="card">
-      <h2 style="margin:0 0 8px 0;font-size:18px;">Ajouter un client</h2>
-      <form id="clientForm">
-        <label for="nameInput">Nom du client *</label>
-        <input id="nameInput" type="text" required placeholder="Ex: Kouassi Jean" />
+      <form id="authForm">
+        <div id="signupFields" style="display:none;">
+          <label for="fullNameInput">Nom complet *</label>
+          <input id="fullNameInput" type="text" placeholder="Ex: Pamphile Fandy" />
 
-        <label for="phoneInput">Téléphone</label>
-        <input id="phoneInput" type="text" placeholder="Ex: +225 07 00 00 00 00" />
+          <label for="businessNameInput">Nom de l'entreprise *</label>
+          <input id="businessNameInput" type="text" placeholder="Ex: Fan-CIAa" />
 
-        <label for="emailInput">Email</label>
-        <input id="emailInput" type="email" placeholder="Ex: client@exemple.com" />
+          <label for="phoneAuthInput">Téléphone *</label>
+          <input id="phoneAuthInput" type="tel" placeholder="Ex: +225 07 00 00 00 00" />
+        </div>
 
-        <button type="submit">Enregistrer le client</button>
+        <label for="authEmailInput">Email *</label>
+        <input id="authEmailInput" type="email" required placeholder="Ex: vous@exemple.com" />
+
+        <label for="authPasswordInput">Mot de passe * (6 caractères minimum)</label>
+        <input id="authPasswordInput" type="password" required minlength="6" placeholder="••••••••" />
+
+        <button type="submit" id="authSubmitBtn">Se connecter</button>
       </form>
-      <div id="feedback" class="msg" style="display:none;"></div>
+
+      <div id="authFeedback" class="msg" style="display:none;"></div>
     </div>
 
-    <div class="card">
-      <h2 style="margin:0 0 8px 0;font-size:18px;">Liste des clients</h2>
-      <div id="clientsList"><div class="sub">Aucun client chargé pour le moment.</div></div>
+    <!-- APPLICATION MARGEO (VISIBLE UNE FOIS CONNECTÉ) -->
+    <div id="appSection" style="display:none;">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h1>Margeo</h1>
+          <span id="apiStatus" class="badge">Connexion...</span>
+        </div>
+        <div class="sub">Connecté : <strong id="userEmailDisplay"></strong></div>
+
+        <button class="secondary" id="loadClientsBtn">Actualiser mes clients</button>
+        <button class="danger" id="logoutBtn">Déconnexion</button>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 8px 0;font-size:18px;">Ajouter un client</h2>
+        <form id="clientForm">
+          <label for="nameInput">Nom du client *</label>
+          <input id="nameInput" type="text" required placeholder="Ex: Kouassi Jean" />
+
+          <label for="phoneInput">Téléphone</label>
+          <input id="phoneInput" type="text" placeholder="Ex: +225 07 00 00 00 00" />
+
+          <label for="emailInput">Email</label>
+          <input id="emailInput" type="email" placeholder="Ex: client@exemple.com" />
+
+          <button type="submit">Enregistrer le client</button>
+        </form>
+        <div id="feedback" class="msg" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 8px 0;font-size:18px;">Liste des clients</h2>
+        <div id="clientsList"><div class="sub">Chargement de vos clients...</div></div>
+      </div>
     </div>
   </div>
 
   <script>
     const API_URL = "https://margeo-backend-g1ou.onrender.com";
+
+    // REMPLACE CES 2 LIGNES PAR TON URL ET TA CLÉ ANON COPIÉES DEPUIS SUPABASE :
+    const SUPABASE_URL = "COLLE_TON_API_URL_SUPABASE_ICI";
+    const SUPABASE_ANON_KEY = "COLLE_TA_CLE_ANON_SUPABASE_ICI";
+
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const authCard = document.getElementById("authCard");
+    const appSection = document.getElementById("appSection");
+    const authForm = document.getElementById("authForm");
+    const signupFields = document.getElementById("signupFields");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const authFeedback = document.getElementById("authFeedback");
+    const userEmailDisplay = document.getElementById("userEmailDisplay");
+
     const apiStatus = document.getElementById("apiStatus");
-    const userIdInput = document.getElementById("userIdInput");
+    const apiStatusAuth = document.getElementById("apiStatusAuth");
     const clientsList = document.getElementById("clientsList");
     const feedback = document.getElementById("feedback");
 
-    userIdInput.value = localStorage.getItem("margeo_user_id") || "";
+    let isSignupMode = false;
+    let currentUserId = null;
+
+    function showAuthMessage(text, isError = false) {
+      authFeedback.style.display = "block";
+      authFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
+      authFeedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
+      authFeedback.textContent = text;
+    }
 
     function showMessage(text, isError = false) {
       feedback.style.display = "block";
@@ -81,30 +148,106 @@
       feedback.textContent = text;
     }
 
+    document.getElementById("tabLogin").addEventListener("click", () => {
+      isSignupMode = false;
+      document.getElementById("tabLogin").classList.add("active");
+      document.getElementById("tabSignup").classList.remove("active");
+      signupFields.style.display = "none";
+      authSubmitBtn.textContent = "Se connecter";
+      authFeedback.style.display = "none";
+    });
+
+    document.getElementById("tabSignup").addEventListener("click", () => {
+      isSignupMode = true;
+      document.getElementById("tabSignup").classList.add("active");
+      document.getElementById("tabLogin").classList.remove("active");
+      signupFields.style.display = "block";
+      authSubmitBtn.textContent = "Créer mon compte";
+      authFeedback.style.display = "none";
+    });
+
+    function updateSessionUI(session) {
+      if (session && session.user) {
+        currentUserId = session.user.id;
+        userEmailDisplay.textContent = session.user.email || currentUserId;
+        authCard.style.display = "none";
+        appSection.style.display = "block";
+        loadClients();
+      } else {
+        currentUserId = null;
+        userEmailDisplay.textContent = "";
+        authCard.style.display = "block";
+        appSection.style.display = "none";
+      }
+    }
+
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("authEmailInput").value.trim();
+      const password = document.getElementById("authPasswordInput").value;
+
+      if (isSignupMode) {
+        const full_name = document.getElementById("fullNameInput").value.trim();
+        const business_name = document.getElementById("businessNameInput").value.trim();
+        const phone = document.getElementById("phoneAuthInput").value.trim();
+
+        if (!full_name || !business_name || !phone) {
+          showAuthMessage("Remplis ton nom complet, ton entreprise et ton téléphone.", true);
+          return;
+        }
+
+        showAuthMessage("Création du compte en cours...");
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name, business_name, phone }
+          }
+        });
+
+        if (error) {
+          showAuthMessage("Erreur : " + error.message, true);
+        } else if (data.session) {
+          authFeedback.style.display = "none";
+          updateSessionUI(data.session);
+        } else {
+          showAuthMessage("Compte créé ! Vérifie ton email pour confirmer ton inscription puis connecte-toi.");
+        }
+      } else {
+        showAuthMessage("Connexion en cours...");
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          showAuthMessage("Erreur : " + error.message, true);
+        } else {
+          authFeedback.style.display = "none";
+          updateSessionUI(data.session);
+        }
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await supabaseClient.auth.signOut();
+      updateSessionUI(null);
+    });
+
     async function checkHealth() {
       try {
         const res = await fetch(`${API_URL}/api/health`);
         const data = await res.json();
-        if (res.ok && data.status === "ok") {
-          apiStatus.textContent = "API en ligne";
-        } else {
-          apiStatus.textContent = "API dégradée";
-        }
+        const text = (res.ok && data.status === "ok") ? "API en ligne" : "API dégradée";
+        apiStatus.textContent = text;
+        apiStatusAuth.textContent = text;
       } catch (e) {
         apiStatus.textContent = "Réveil API...";
+        apiStatusAuth.textContent = "Réveil API...";
       }
     }
 
     async function loadClients() {
-      const userId = userIdInput.value.trim();
-      localStorage.setItem("margeo_user_id", userId);
-      if (!userId) {
-        showMessage("Entre d'abord un identifiant utilisateur (UUID).", true);
-        return;
-      }
+      if (!currentUserId) return;
       clientsList.innerHTML = '<div class="sub">Chargement...</div>';
       try {
-        const res = await fetch(`${API_URL}/api/clients/${encodeURIComponent(userId)}`);
+        const res = await fetch(`${API_URL}/api/clients/${encodeURIComponent(currentUserId)}`);
         const data = await res.json();
         if (!res.ok) {
           showMessage(data.error || "Erreur de chargement", true);
@@ -112,7 +255,7 @@
           return;
         }
         if (!Array.isArray(data) || data.length === 0) {
-          clientsList.innerHTML = '<div class="sub">Aucun client enregistré pour cet utilisateur.</div>';
+          clientsList.innerHTML = '<div class="sub">Aucun client enregistré pour le moment.</div>';
           return;
         }
         clientsList.innerHTML = data.map(c => `
@@ -130,22 +273,19 @@
 
     document.getElementById("clientForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const user_id = userIdInput.value.trim();
+      if (!currentUserId) {
+        showMessage("Session expirée. Reconnectez-vous.", true);
+        return;
+      }
       const name = document.getElementById("nameInput").value.trim();
       const phone = document.getElementById("phoneInput").value.trim();
       const email = document.getElementById("emailInput").value.trim();
-
-      localStorage.setItem("margeo_user_id", user_id);
-      if (!user_id) {
-        showMessage("Entre un identifiant utilisateur (UUID) avant d'ajouter un client.", true);
-        return;
-      }
 
       try {
         const res = await fetch(`${API_URL}/api/clients`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id, name, phone, email })
+          body: JSON.stringify({ user_id: currentUserId, name, phone, email })
         });
         const data = await res.json();
         if (!res.ok) {
@@ -185,7 +325,8 @@
     }
 
     checkHealth();
-    if (userIdInput.value) loadClients();
+    supabaseClient.auth.getSession().then(({ data: { session } }) => updateSessionUI(session));
+    supabaseClient.auth.onAuthStateChange((_event, session) => updateSessionUI(session));
   </script>
 </body>
 </html>
