@@ -15,7 +15,7 @@
     h1 { margin: 0 0 6px 0; font-size: 24px; }
     .sub { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 4px; }
-    input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
     button { margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
     button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
     button.danger { background: #7f1d1d; color: #fecaca; margin-top: 8px; }
@@ -102,6 +102,33 @@
         <div id="feedback" class="msg" style="display:none;"></div>
       </div>
 
+      <!-- NOUVELLE SECTION : ABONNEMENTS & PAIEMENT FEDAPAY -->
+      <div class="card" id="subscriptionCard">
+        <h2 style="margin:0 0 8px 0;font-size:18px;">Créer un abonnement (FedaPay)</h2>
+        <form id="subscriptionForm">
+          <label for="subClientSelect">Choisir un client existant *</label>
+          <select id="subClientSelect" required>
+            <option value="">-- Sélectionner un client --</option>
+          </select>
+
+          <label for="subPlanName">Formule / Abonnement *</label>
+          <input id="subPlanName" type="text" required placeholder="Ex: Pack Mensuel Standard" />
+
+          <label for="subAmount">Montant (XOF) *</label>
+          <input id="subAmount" type="number" required min="100" step="1" placeholder="Ex: 5000" />
+
+          <label for="subCycle">Fréquence</label>
+          <select id="subCycle">
+            <option value="monthly">Mensuel</option>
+            <option value="quarterly">Trimestriel</option>
+            <option value="yearly">Annuel</option>
+          </select>
+
+          <button type="submit" id="subSubmitBtn">Générer le lien de paiement FedaPay</button>
+        </form>
+        <div id="subscriptionFeedback" class="msg" style="display:none;"></div>
+      </div>
+
       <div class="card">
         <h2 style="margin:0 0 8px 0;font-size:18px;">Liste des clients</h2>
         <div id="clientsList"><div class="sub">Chargement de vos clients...</div></div>
@@ -116,6 +143,7 @@
     const SUPABASE_URL = "https://caeoitvdithnqazlaacm.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_-QNcPHv7f5Tb_fQ-53geKQ_ZJzeLvHH";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
     const authCard = document.getElementById("authCard");
     const appSection = document.getElementById("appSection");
     const authForm = document.getElementById("authForm");
@@ -128,9 +156,14 @@
     const apiStatusAuth = document.getElementById("apiStatusAuth");
     const clientsList = document.getElementById("clientsList");
     const feedback = document.getElementById("feedback");
+    const subClientSelect = document.getElementById("subClientSelect");
+    const subscriptionForm = document.getElementById("subscriptionForm");
+    const subscriptionFeedback = document.getElementById("subscriptionFeedback");
+    const subSubmitBtn = document.getElementById("subSubmitBtn");
 
     let isSignupMode = false;
     let currentUserId = null;
+
     function showAuthMessage(text, isError = false) {
       authFeedback.style.display = "block";
       authFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
@@ -143,6 +176,31 @@
       feedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
       feedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
       feedback.textContent = text;
+    }
+
+    function showSubscriptionMessage(htmlContent, isError = false) {
+      subscriptionFeedback.style.display = "block";
+      subscriptionFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
+      subscriptionFeedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
+      subscriptionFeedback.innerHTML = htmlContent;
+    }
+
+    function populateClientSelect(clients) {
+      if (!subClientSelect) return;
+      const previousValue = subClientSelect.value;
+      subClientSelect.innerHTML = '<option value="">-- Sélectionner un client --</option>';
+
+      (clients || []).forEach((client) => {
+        const option = document.createElement("option");
+        option.value = client.id;
+        const details = [client.phone, client.email].filter(Boolean).join(" • ");
+        option.textContent = details ? `${client.name || "Sans nom"} (${details})` : (client.name || "Sans nom");
+        subClientSelect.appendChild(option);
+      });
+
+      if (previousValue) {
+        subClientSelect.value = previousValue;
+      }
     }
 
     document.getElementById("tabLogin").addEventListener("click", () => {
@@ -173,6 +231,7 @@
       } else {
         currentUserId = null;
         userEmailDisplay.textContent = "";
+        populateClientSelect([]);
         authCard.style.display = "block";
         appSection.style.display = "none";
       }
@@ -252,9 +311,11 @@
           return;
         }
         if (!Array.isArray(data) || data.length === 0) {
+          populateClientSelect([]);
           clientsList.innerHTML = '<div class="sub">Aucun client enregistré pour le moment.</div>';
           return;
         }
+        populateClientSelect(data);
         clientsList.innerHTML = data.map(c => `
           <div class="client-item">
             <strong>${c.name || "Sans nom"}</strong><br/>
@@ -297,6 +358,61 @@
       }
     });
 
+    subscriptionForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUserId) {
+        showSubscriptionMessage("Session expirée. Reconnectez-vous.", true);
+        return;
+      }
+
+      const client_id = subClientSelect.value;
+      const plan_name = document.getElementById("subPlanName").value.trim();
+      const amount = Number(document.getElementById("subAmount").value);
+      const billing_cycle = document.getElementById("subCycle").value;
+
+      if (!client_id || !plan_name || !amount || amount < 100) {
+        showSubscriptionMessage("Veuillez sélectionner un client, une formule et un montant valide.", true);
+        return;
+      }
+
+      subSubmitBtn.disabled = true;
+      subSubmitBtn.textContent = "Génération du lien FedaPay...";
+
+      try {
+        const res = await fetch(`${API_URL}/api/subscriptions/checkout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: currentUserId,
+            client_id,
+            plan_name,
+            amount,
+            currency: "XOF",
+            billing_cycle
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.payment_url) {
+          showSubscriptionMessage(data.error || "Erreur lors de la création du lien FedaPay.", true);
+          return;
+        }
+
+        showSubscriptionMessage(`
+          <div>Lien FedaPay généré avec succès :</div>
+          <a href="${data.payment_url}" target="_blank" rel="noopener"
+             style="display:inline-block;margin-top:8px;padding:10px 14px;background:#22c55e;color:#052e16;font-weight:700;border-radius:8px;text-decoration:none;">
+            Ouvrir la page de paiement FedaPay
+          </a>
+        `, false);
+      } catch (err) {
+        showSubscriptionMessage("Erreur réseau vers le serveur Margeo.", true);
+      } finally {
+        subSubmitBtn.disabled = false;
+        subSubmitBtn.textContent = "Générer le lien de paiement FedaPay";
+      }
+    });
+
     let deferredPrompt;
     const installBanner = document.getElementById("installBanner");
     const installBtn = document.getElementById("installBtn");
@@ -326,4 +442,5 @@
     supabaseClient.auth.onAuthStateChange((_event, session) => updateSessionUI(session));
   </script>
 </body>
-</html>
+  </html>
+  
