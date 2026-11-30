@@ -115,9 +115,7 @@
     // REMPLACE CES 2 LIGNES PAR TON URL ET TA CLÉ ANON COPIÉES DEPUIS SUPABASE :
     const SUPABASE_URL = "https://caeoitvdithnqazlaacr.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_-QNcPHv7f5Tb_fQ-53geKQ_ZJzeLvHH";
-
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
     const authCard = document.getElementById("authCard");
     const appSection = document.getElementById("appSection");
     const authForm = document.getElementById("authForm");
@@ -133,7 +131,6 @@
 
     let isSignupMode = false;
     let currentUserId = null;
-
     function showAuthMessage(text, isError = false) {
       authFeedback.style.display = "block";
       authFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
