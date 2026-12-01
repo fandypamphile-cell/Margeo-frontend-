@@ -19,8 +19,17 @@
     button { margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
     button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
     button.danger { background: #7f1d1d; color: #fecaca; margin-top: 8px; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; background: #14532d; color: #86efac; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #14532d; color: #86efac; }
+    .badge.active { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
+    .badge.inactive { background: #334155; color: #cbd5e1; border: 1px solid #475569; }
+    .badge.pending { background: #422006; color: #fde047; border: 1px solid #ca8a04; }
     .client-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
+    .client-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .client-meta { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+    .table-wrap { overflow-x: auto; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
+    th { color: #94a3b8; font-weight: 600; font-size: 12px; }
     .msg { margin-top: 10px; font-size: 14px; padding: 10px; border-radius: 8px; background: #0f172a; border: 1px solid #475569; }
     .install-banner { display: none; background: #1d4ed8; color: #fff; padding: 12px; border-radius: 12px; margin-bottom: 16px; }
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -81,7 +90,7 @@
         </div>
         <div class="sub">Connecté : <strong id="userEmailDisplay"></strong></div>
 
-        <button class="secondary" id="loadClientsBtn">Actualiser mes clients</button>
+        <button class="secondary" id="loadClientsBtn">Actualiser clients & paiements</button>
         <button class="danger" id="logoutBtn">Déconnexion</button>
       </div>
 
@@ -102,7 +111,7 @@
         <div id="feedback" class="msg" style="display:none;"></div>
       </div>
 
-      <!-- NOUVELLE SECTION : ABONNEMENTS & PAIEMENT FEDAPAY -->
+      <!-- ABONNEMENTS & PAIEMENT FEDAPAY -->
       <div class="card" id="subscriptionCard">
         <h2 style="margin:0 0 8px 0;font-size:18px;">Créer un abonnement (FedaPay)</h2>
         <form id="subscriptionForm">
@@ -129,9 +138,16 @@
         <div id="subscriptionFeedback" class="msg" style="display:none;"></div>
       </div>
 
+      <!-- OPTION 1 : LISTE DES CLIENTS AVEC BADGE D'ABONNEMENT -->
       <div class="card">
         <h2 style="margin:0 0 8px 0;font-size:18px;">Liste des clients</h2>
         <div id="clientsList"><div class="sub">Chargement de vos clients...</div></div>
+      </div>
+
+      <!-- OPTION 2 : SUIVI / HISTORIQUE DES PAIEMENTS -->
+      <div class="card" id="paymentsCard">
+        <h2 style="margin:0 0 8px 0;font-size:18px;">Suivi des paiements</h2>
+        <div id="paymentsList"><div class="sub">Chargement des paiements...</div></div>
       </div>
     </div>
   </div>
@@ -139,7 +155,6 @@
   <script>
     const API_URL = "https://margeo-backend-g1ou.onrender.com";
 
-    // REMPLACE CES 2 LIGNES PAR TON URL ET TA CLÉ ANON COPIÉES DEPUIS SUPABASE :
     const SUPABASE_URL = "https://caeoitvdithnqazlaacm.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_-QNcPHv7f5Tb_fQ-53geKQ_ZJzeLvHH";
     const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -155,6 +170,7 @@
     const apiStatus = document.getElementById("apiStatus");
     const apiStatusAuth = document.getElementById("apiStatusAuth");
     const clientsList = document.getElementById("clientsList");
+    const paymentsList = document.getElementById("paymentsList");
     const feedback = document.getElementById("feedback");
     const subClientSelect = document.getElementById("subClientSelect");
     const subscriptionForm = document.getElementById("subscriptionForm");
@@ -163,6 +179,37 @@
 
     let isSignupMode = false;
     let currentUserId = null;
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatDateFr(dateStr) {
+      if (!dateStr) return null;
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return null;
+      return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function renderStatusBadge(status) {
+      const normalized = (status || "inactive").toLowerCase();
+      if (normalized === "active" || normalized === "approved" || normalized === "paid") {
+        const label = normalized === "active" ? "Actif" : "Payé";
+        return `<span class="badge active">${label}</span>`;
+      }
+      if (normalized === "pending") {
+        return `<span class="badge pending">En attente</span>`;
+      }
+      if (normalized === "declined" || normalized === "canceled") {
+        return `<span class="badge inactive">Échoué / Annulé</span>`;
+      }
+      return `<span class="badge inactive">Inactif</span>`;
+    }
 
     function showAuthMessage(text, isError = false) {
       authFeedback.style.display = "block";
@@ -227,11 +274,12 @@
         userEmailDisplay.textContent = session.user.email || currentUserId;
         authCard.style.display = "none";
         appSection.style.display = "block";
-        loadClients();
+        loadDashboardData();
       } else {
         currentUserId = null;
         userEmailDisplay.textContent = "";
         populateClientSelect([]);
+        paymentsList.innerHTML = '<div class="sub">Connectez-vous pour voir les paiements.</div>';
         authCard.style.display = "block";
         appSection.style.display = "none";
       }
@@ -316,18 +364,83 @@
           return;
         }
         populateClientSelect(data);
-        clientsList.innerHTML = data.map(c => `
-          <div class="client-item">
-            <strong>${c.name || "Sans nom"}</strong><br/>
-            <span class="sub">${c.phone || "Pas de téléphone"} • ${c.email || "Pas d'email"}</span>
-          </div>
-        `).join("");
+        clientsList.innerHTML = data.map((c) => {
+          const statusBadge = renderStatusBadge(c.subscription_status);
+          const planText = c.active_plan ? `Formule : <strong>${escapeHtml(c.active_plan)}</strong>` : "Aucun abonnement actif";
+          const endDate = formatDateFr(c.current_period_end);
+          const endText = endDate ? ` • Expire le ${escapeHtml(endDate)}` : "";
+
+          return `
+            <div class="client-item">
+              <div class="client-header">
+                <strong>${escapeHtml(c.name || "Sans nom")}</strong>
+                ${statusBadge}
+              </div>
+              <div class="sub" style="margin-bottom:0;">
+                ${escapeHtml(c.phone || "Pas de téléphone")} • ${escapeHtml(c.email || "Pas d'email")}
+              </div>
+              <div class="client-meta">${planText}${endText}</div>
+            </div>
+          `;
+        }).join("");
       } catch (err) {
         showMessage("Erreur réseau vers le serveur Margeo.", true);
       }
     }
 
-    document.getElementById("loadClientsBtn").addEventListener("click", loadClients);
+    async function loadPayments() {
+      if (!currentUserId) return;
+      paymentsList.innerHTML = '<div class="sub">Chargement des paiements...</div>';
+      try {
+        const res = await fetch(`${API_URL}/api/payments/${encodeURIComponent(currentUserId)}`);
+        const data = await res.json();
+        if (!res.ok) {
+          paymentsList.innerHTML = '<div class="sub">Impossible de charger l\'historique des paiements.</div>';
+          return;
+        }
+        if (!Array.isArray(data) || data.length === 0) {
+          paymentsList.innerHTML = '<div class="sub">Aucun paiement enregistré pour le moment.</div>';
+          return;
+        }
+
+        const rowsHtml = data.map((p) => {
+          const amountFormatted = `${Number(p.amount || 0).toLocaleString("fr-FR")} ${escapeHtml(p.currency || "XOF")}`;
+          const dateLabel = formatDateFr(p.paid_at) || "En attente";
+          return `
+            <tr>
+              <td><strong>${escapeHtml(p.client_name || "Client")}</strong></td>
+              <td>${amountFormatted}</td>
+              <td>${renderStatusBadge(p.status)}</td>
+              <td>${escapeHtml(dateLabel)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        paymentsList.innerHTML = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Montant</th>
+                  <th>Statut</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      } catch (err) {
+        paymentsList.innerHTML = '<div class="sub">Erreur réseau lors du chargement des paiements.</div>';
+      }
+    }
+
+    async function loadDashboardData() {
+      await Promise.all([loadClients(), loadPayments()]);
+    }
+
+    document.getElementById("loadClientsBtn").addEventListener("click", loadDashboardData);
 
     document.getElementById("clientForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -400,11 +513,13 @@
 
         showSubscriptionMessage(`
           <div>Lien FedaPay généré avec succès :</div>
-          <a href="${data.payment_url}" target="_blank" rel="noopener"
+          <a href="${escapeHtml(data.payment_url)}" target="_blank" rel="noopener"
              style="display:inline-block;margin-top:8px;padding:10px 14px;background:#22c55e;color:#052e16;font-weight:700;border-radius:8px;text-decoration:none;">
             Ouvrir la page de paiement FedaPay
           </a>
         `, false);
+
+        loadDashboardData();
       } catch (err) {
         showSubscriptionMessage("Erreur réseau vers le serveur Margeo.", true);
       } finally {
@@ -442,5 +557,4 @@
     supabaseClient.auth.onAuthStateChange((_event, session) => updateSessionUI(session));
   </script>
 </body>
-  </html>
-  
+</html>
