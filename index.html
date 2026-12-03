@@ -14,11 +14,15 @@
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
     h1 { margin: 0 0 6px 0; font-size: 24px; }
     .sub { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
+    .b2b-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 14px 0; }
+    .b2b-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #e2e8f0; }
+    .b2b-item strong { color: #86efac; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 4px; }
     input, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
     button { margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
     button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
     button.danger { background: #7f1d1d; color: #fecaca; margin-top: 8px; }
+    .link-btn { background: none; border: none; color: #93c5fd; font-size: 13px; font-weight: 600; padding: 6px 0; margin-top: 10px; width: auto; text-align: left; cursor: pointer; text-decoration: underline; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #14532d; color: #86efac; }
     .badge.active { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
     .badge.inactive { background: #334155; color: #cbd5e1; border: 1px solid #475569; }
@@ -44,13 +48,19 @@
       <button id="installBtn" style="background:#fff;color:#1e3a8a;margin-top:8px;">Installer l'application</button>
     </div>
 
-    <!-- ÉCRAN CONNEXION / INSCRIPTION -->
+    <!-- ÉCRAN CONNEXION / INSCRIPTION + VITRINE B2B -->
     <div id="authCard" class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h1>Margeo</h1>
         <span id="apiStatusAuth" class="badge">Connexion...</span>
       </div>
-      <div class="sub">Connectez-vous ou créez votre compte gratuitement</div>
+      <div class="sub">Pilotez vos clients, vos abonnements et vos encaissements sans perte de marge</div>
+
+      <div class="b2b-grid">
+        <div class="b2b-item"><strong>Zéro oubli d'échéance :</strong> suivez les statuts d'abonnement et dates d'expiration en un coup d'œil.</div>
+        <div class="b2b-item"><strong>Paiements centralisés :</strong> générez des liens FedaPay et vérifiez chaque règlement dans l'historique.</div>
+        <div class="b2b-item"><strong>Offre gratuite &amp; Pack Premium :</strong> démarrez gratuitement puis passez au Premium pour lever la limite de clients.</div>
+      </div>
 
       <div class="tabs">
         <button type="button" id="tabLogin" class="tab-btn active">Se connecter</button>
@@ -72,11 +82,27 @@
         <label for="authEmailInput">Email *</label>
         <input id="authEmailInput" type="email" required placeholder="Ex: vous@exemple.com" />
 
-        <label for="authPasswordInput">Mot de passe * (6 caractères minimum)</label>
-        <input id="authPasswordInput" type="password" required minlength="6" placeholder="••••••••" />
+        <div id="passwordFieldGroup">
+          <label for="authPasswordInput">Mot de passe * (6 caractères minimum)</label>
+          <input id="authPasswordInput" type="password" required minlength="6" placeholder="••••••••" />
+        </div>
 
         <button type="submit" id="authSubmitBtn">Se connecter</button>
       </form>
+
+      <button type="button" id="forgotPasswordBtn" class="link-btn">Mot de passe oublié ?</button>
+
+      <!-- BLOC RÉINITIALISATION DU MOT DE PASSE (APRÈS CLIC SUR LE LIEN EMAIL) -->
+      <div id="resetPasswordCard" class="card" style="display:none;margin-top:14px;margin-bottom:0;background:#0f172a;">
+        <h2 style="margin:0 0 6px 0;font-size:17px;">Définir un nouveau mot de passe</h2>
+        <div class="sub" style="margin-bottom:10px;">Saisissez votre nouveau mot de passe pour sécuriser votre compte Margeo.</div>
+        <form id="resetPasswordForm">
+          <label for="newPasswordInput">Nouveau mot de passe * (6 caractères minimum)</label>
+          <input id="newPasswordInput" type="password" required minlength="6" placeholder="••••••••" />
+          <button type="submit" id="resetPasswordSubmitBtn">Enregistrer le nouveau mot de passe</button>
+        </form>
+        <div id="resetPasswordFeedback" class="msg" style="display:none;"></div>
+      </div>
 
       <div id="authFeedback" class="msg" style="display:none;"></div>
     </div>
@@ -90,7 +116,7 @@
         </div>
         <div class="sub">Connecté : <strong id="userEmailDisplay"></strong></div>
 
-        <button class="secondary" id="loadClientsBtn">Actualiser clients & paiements</button>
+        <button class="secondary" id="loadClientsBtn">Actualiser clients &amp; paiements</button>
         <button class="danger" id="logoutBtn">Déconnexion</button>
       </div>
 
@@ -163,7 +189,13 @@
     const appSection = document.getElementById("appSection");
     const authForm = document.getElementById("authForm");
     const signupFields = document.getElementById("signupFields");
+    const passwordFieldGroup = document.getElementById("passwordFieldGroup");
+    const authPasswordInput = document.getElementById("authPasswordInput");
     const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const forgotPasswordBtn = document.getElementById("forgotPasswordBtn");
+    const resetPasswordCard = document.getElementById("resetPasswordCard");
+    const resetPasswordForm = document.getElementById("resetPasswordForm");
+    const resetPasswordFeedback = document.getElementById("resetPasswordFeedback");
     const authFeedback = document.getElementById("authFeedback");
     const userEmailDisplay = document.getElementById("userEmailDisplay");
 
@@ -178,6 +210,8 @@
     const subSubmitBtn = document.getElementById("subSubmitBtn");
 
     let isSignupMode = false;
+    let isForgotPasswordMode = false;
+    let isRecoverySession = false;
     let currentUserId = null;
 
     function escapeHtml(value) {
@@ -218,6 +252,13 @@
       authFeedback.textContent = text;
     }
 
+    function showResetMessage(text, isError = false) {
+      resetPasswordFeedback.style.display = "block";
+      resetPasswordFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
+      resetPasswordFeedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
+      resetPasswordFeedback.textContent = text;
+    }
+
     function showMessage(text, isError = false) {
       feedback.style.display = "block";
       feedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
@@ -231,6 +272,32 @@
       subscriptionFeedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
       subscriptionFeedback.innerHTML = htmlContent;
     }
+
+    function setForgotPasswordMode(enabled) {
+      isForgotPasswordMode = enabled;
+      if (enabled) {
+        isSignupMode = false;
+        document.getElementById("tabLogin").classList.remove("active");
+        document.getElementById("tabSignup").classList.remove("active");
+        signupFields.style.display = "none";
+        passwordFieldGroup.style.display = "none";
+        authPasswordInput.required = false;
+        authSubmitBtn.textContent = "Envoyer le lien de réinitialisation";
+        forgotPasswordBtn.textContent = "Retour à la connexion";
+        authFeedback.style.display = "none";
+      } else {
+        passwordFieldGroup.style.display = "block";
+        authPasswordInput.required = true;
+        document.getElementById("tabLogin").classList.add("active");
+        authSubmitBtn.textContent = "Se connecter";
+        forgotPasswordBtn.textContent = "Mot de passe oublié ?";
+        authFeedback.style.display = "none";
+      }
+    }
+
+    forgotPasswordBtn.addEventListener("click", () => {
+      setForgotPasswordMode(!isForgotPasswordMode);
+    });
 
     function populateClientSelect(clients) {
       if (!subClientSelect) return;
@@ -251,6 +318,7 @@
     }
 
     document.getElementById("tabLogin").addEventListener("click", () => {
+      setForgotPasswordMode(false);
       isSignupMode = false;
       document.getElementById("tabLogin").classList.add("active");
       document.getElementById("tabSignup").classList.remove("active");
@@ -260,6 +328,7 @@
     });
 
     document.getElementById("tabSignup").addEventListener("click", () => {
+      setForgotPasswordMode(false);
       isSignupMode = true;
       document.getElementById("tabSignup").classList.add("active");
       document.getElementById("tabLogin").classList.remove("active");
@@ -269,10 +338,11 @@
     });
 
     function updateSessionUI(session) {
-      if (session && session.user) {
+      if (session && session.user && !isRecoverySession) {
         currentUserId = session.user.id;
         userEmailDisplay.textContent = session.user.email || currentUserId;
         authCard.style.display = "none";
+        resetPasswordCard.style.display = "none";
         appSection.style.display = "block";
         loadDashboardData();
       } else {
@@ -282,13 +352,34 @@
         paymentsList.innerHTML = '<div class="sub">Connectez-vous pour voir les paiements.</div>';
         authCard.style.display = "block";
         appSection.style.display = "none";
+        if (isRecoverySession) {
+          resetPasswordCard.style.display = "block";
+        }
       }
     }
 
     authForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const email = document.getElementById("authEmailInput").value.trim();
-      const password = document.getElementById("authPasswordInput").value;
+
+      if (isForgotPasswordMode) {
+        if (!email) {
+          showAuthMessage("Saisis ton adresse email pour recevoir le lien.", true);
+          return;
+        }
+        showAuthMessage("Envoi du lien de réinitialisation en cours...");
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin
+        });
+        if (error) {
+          showAuthMessage("Erreur : " + error.message, true);
+        } else {
+          showAuthMessage("Si un compte existe avec cet email, un lien de réinitialisation vient d'être envoyé.");
+        }
+        return;
+      }
+
+      const password = authPasswordInput.value;
 
       if (isSignupMode) {
         const full_name = document.getElementById("fullNameInput").value.trim();
@@ -329,7 +420,27 @@
       }
     });
 
+    resetPasswordForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const newPassword = document.getElementById("newPasswordInput").value;
+      if (!newPassword || newPassword.length < 6) {
+        showResetMessage("Le mot de passe doit contenir au moins 6 caractères.", true);
+        return;
+      }
+      showResetMessage("Mise à jour du mot de passe en cours...");
+      const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+      if (error) {
+        showResetMessage("Erreur : " + error.message, true);
+      } else {
+        isRecoverySession = false;
+        resetPasswordCard.style.display = "none";
+        showAuthMessage("Mot de passe mis à jour avec succès ! Tu peux maintenant te connecter.");
+        setForgotPasswordMode(false);
+      }
+    });
+
     document.getElementById("logoutBtn").addEventListener("click", async () => {
+      isRecoverySession = false;
       await supabaseClient.auth.signOut();
       updateSessionUI(null);
     });
@@ -554,7 +665,12 @@
 
     checkHealth();
     supabaseClient.auth.getSession().then(({ data: { session } }) => updateSessionUI(session));
-    supabaseClient.auth.onAuthStateChange((_event, session) => updateSessionUI(session));
+    supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        isRecoverySession = true;
+      }
+      updateSessionUI(session);
+    });
   </script>
 </body>
 </html>
