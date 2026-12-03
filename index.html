@@ -10,25 +10,36 @@
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px; }
-    .container { max-width: 640px; margin: 0 auto; }
+    .container { max-width: 680px; margin: 0 auto; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; margin-bottom: 16px; }
     h1 { margin: 0 0 6px 0; font-size: 24px; }
+    h2 { margin: 0 0 8px 0; font-size: 18px; }
     .sub { color: #94a3b8; font-size: 14px; margin-bottom: 14px; }
     .b2b-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 12px 0 14px 0; }
     .b2b-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #e2e8f0; }
     .b2b-item strong { color: #86efac; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .kpi-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+    .kpi-label { font-size: 12px; color: #94a3b8; }
+    .kpi-val { font-size: 17px; font-weight: 700; margin-top: 4px; color: #f8fafc; }
+    .kpi-val.pos { color: #86efac; }
+    .kpi-val.neg { color: #fca5a5; }
+    .kpi-val.warn { color: #fde047; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 4px; }
     input, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
-    button { margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button { margin-top: 12px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
     button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
     button.danger { background: #7f1d1d; color: #fecaca; margin-top: 8px; }
+    button.sm { width: auto; padding: 7px 11px; font-size: 12px; margin-top: 0; border-radius: 8px; }
     .link-btn { background: none; border: none; color: #93c5fd; font-size: 13px; font-weight: 600; padding: 6px 0; margin-top: 10px; width: auto; text-align: left; cursor: pointer; text-decoration: underline; }
+    .wa-link { display: inline-block; padding: 7px 11px; border-radius: 8px; background: #166534; color: #dcfce7; font-size: 12px; font-weight: 700; text-decoration: none; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #14532d; color: #86efac; }
     .badge.active { background: #14532d; color: #86efac; border: 1px solid #22c55e; }
     .badge.inactive { background: #334155; color: #cbd5e1; border: 1px solid #475569; }
     .badge.pending { background: #422006; color: #fde047; border: 1px solid #ca8a04; }
-    .client-item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
-    .client-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .item-row { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
+    .item-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .item-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .client-meta { font-size: 12px; color: #94a3b8; margin-top: 6px; }
     .table-wrap { overflow-x: auto; margin-top: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -54,12 +65,12 @@
         <h1>Margeo</h1>
         <span id="apiStatusAuth" class="badge">Connexion...</span>
       </div>
-      <div class="sub">Pilotez vos clients, vos abonnements et vos encaissements sans perte de marge</div>
+      <div class="sub">Pilotez vos clients, abonnements, encaissements, dépenses, crédits et stock</div>
 
       <div class="b2b-grid">
-        <div class="b2b-item"><strong>Zéro oubli d'échéance :</strong> suivez les statuts d'abonnement et dates d'expiration en un coup d'œil.</div>
-        <div class="b2b-item"><strong>Paiements centralisés :</strong> générez des liens FedaPay et vérifiez chaque règlement dans l'historique.</div>
-        <div class="b2b-item"><strong>Offre gratuite &amp; Pack Premium :</strong> démarrez gratuitement puis passez au Premium pour lever la limite de clients.</div>
+        <div class="b2b-item"><strong>Trésorerie &amp; Marge nette :</strong> suivez vos encaissements, vos dépenses et votre marge réelle.</div>
+        <div class="b2b-item"><strong>Crédits clients &amp; Relance WhatsApp :</strong> suivez les impayés et relancez vos clients en 1 clic.</div>
+        <div class="b2b-item"><strong>Paiements FedaPay &amp; Mini-stock :</strong> encaissez via Mobile Money et suivez vos niveaux de stock.</div>
       </div>
 
       <div class="tabs">
@@ -92,7 +103,6 @@
 
       <button type="button" id="forgotPasswordBtn" class="link-btn">Mot de passe oublié ?</button>
 
-      <!-- BLOC RÉINITIALISATION DU MOT DE PASSE (APRÈS CLIC SUR LE LIEN EMAIL) -->
       <div id="resetPasswordCard" class="card" style="display:none;margin-top:14px;margin-bottom:0;background:#0f172a;">
         <h2 style="margin:0 0 6px 0;font-size:17px;">Définir un nouveau mot de passe</h2>
         <div class="sub" style="margin-bottom:10px;">Saisissez votre nouveau mot de passe pour sécuriser votre compte Margeo.</div>
@@ -110,18 +120,49 @@
     <!-- APPLICATION MARGEO (VISIBLE UNE FOIS CONNECTÉ) -->
     <div id="appSection" style="display:none;">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <h1>Margeo</h1>
-          <span id="apiStatus" class="badge">Connexion...</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="planBadge" class="badge inactive">Offre Gratuite</span>
+            <span id="apiStatus" class="badge">Connexion...</span>
+          </div>
         </div>
         <div class="sub">Connecté : <strong id="userEmailDisplay"></strong></div>
 
-        <button class="secondary" id="loadClientsBtn">Actualiser clients &amp; paiements</button>
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Encaissé (payé)</div>
+            <div id="kpiCollected" class="kpi-val pos">0 XOF</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Dépenses</div>
+            <div id="kpiExpenses" class="kpi-val neg">0 XOF</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Marge nette</div>
+            <div id="kpiMargin" class="kpi-val">0 XOF</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Crédits à encaisser</div>
+            <div id="kpiUnpaid" class="kpi-val warn">0 XOF</div>
+          </div>
+        </div>
+
+        <div id="premiumBox" style="margin-top:12px;padding:12px;border-radius:10px;background:#0f172a;border:1px solid #334155;">
+          <div id="premiumStatusText" style="font-size:13px;color:#cbd5e1;">
+            Limite gratuite : <strong id="clientsCountLabel">0 / 5</strong> clients. Passez au <strong>Pack Premium</strong> pour clients illimités.
+          </div>
+          <button type="button" id="upgradePremiumBtn">Passer au Pack Premium (FedaPay)</button>
+          <div id="premiumFeedback" class="msg" style="display:none;"></div>
+        </div>
+
+        <button class="secondary" id="loadClientsBtn">Actualiser tout le tableau de bord</button>
         <button class="danger" id="logoutBtn">Déconnexion</button>
       </div>
 
+      <!-- AJOUTER UN CLIENT -->
       <div class="card">
-        <h2 style="margin:0 0 8px 0;font-size:18px;">Ajouter un client</h2>
+        <h2>Ajouter un client</h2>
         <form id="clientForm">
           <label for="nameInput">Nom du client *</label>
           <input id="nameInput" type="text" required placeholder="Ex: Kouassi Jean" />
@@ -139,7 +180,7 @@
 
       <!-- ABONNEMENTS & PAIEMENT FEDAPAY -->
       <div class="card" id="subscriptionCard">
-        <h2 style="margin:0 0 8px 0;font-size:18px;">Créer un abonnement (FedaPay)</h2>
+        <h2>Créer un abonnement (FedaPay)</h2>
         <form id="subscriptionForm">
           <label for="subClientSelect">Choisir un client existant *</label>
           <select id="subClientSelect" required>
@@ -164,15 +205,84 @@
         <div id="subscriptionFeedback" class="msg" style="display:none;"></div>
       </div>
 
-      <!-- OPTION 1 : LISTE DES CLIENTS AVEC BADGE D'ABONNEMENT -->
+      <!-- DÉPENSES & MARGE NETTE -->
+      <div class="card" id="expensesCard">
+        <h2>Enregistrer une dépense</h2>
+        <form id="expenseForm">
+          <label for="expLabel">Libellé de la dépense *</label>
+          <input id="expLabel" type="text" required placeholder="Ex: Loyer boutique, Achat matières premières" />
+
+          <label for="expCategory">Catégorie</label>
+          <select id="expCategory">
+            <option value="Approvisionnement">Approvisionnement</option>
+            <option value="Loyer & Charges">Loyer &amp; Charges</option>
+            <option value="Transport & Livraison">Transport &amp; Livraison</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Autre">Autre</option>
+          </select>
+
+          <label for="expAmount">Montant (XOF) *</label>
+          <input id="expAmount" type="number" required min="0" step="1" placeholder="Ex: 15000" />
+
+          <button type="submit" class="secondary">Ajouter la dépense</button>
+        </form>
+        <div id="expensesList"><div class="sub">Chargement des dépenses...</div></div>
+      </div>
+
+      <!-- CRÉDITS CLIENTS & RELANCE WHATSAPP -->
+      <div class="card" id="creditsCard">
+        <h2>Crédits clients &amp; relances</h2>
+        <form id="creditForm">
+          <label for="credClientName">Nom du client *</label>
+          <input id="credClientName" type="text" required placeholder="Ex: Koné Awa" />
+
+          <label for="credClientPhone">Téléphone WhatsApp (avec indicatif, ex: 2250700000000)</label>
+          <input id="credClientPhone" type="text" placeholder="Ex: 2250700000000" />
+
+          <label for="credDesc">Motif / Facture *</label>
+          <input id="credDesc" type="text" required placeholder="Ex: Commande produits du mois" />
+
+          <label for="credTotal">Montant total (XOF) *</label>
+          <input id="credTotal" type="number" required min="1" step="1" placeholder="Ex: 25000" />
+
+          <label for="credPaid">Déjà payé / Acompte (XOF)</label>
+          <input id="credPaid" type="number" min="0" step="1" value="0" />
+
+          <button type="submit">Enregistrer le crédit client</button>
+        </form>
+        <div id="creditsList"><div class="sub">Chargement des crédits...</div></div>
+      </div>
+
+      <!-- PRODUITS & MINI-STOCK -->
+      <div class="card" id="productsCard">
+        <h2>Catalogue &amp; mini-stock</h2>
+        <form id="productForm">
+          <label for="prodName">Nom du produit / service *</label>
+          <input id="prodName" type="text" required placeholder="Ex: Pack Transformation 5kg" />
+
+          <label for="prodPrice">Prix unitaire (XOF)</label>
+          <input id="prodPrice" type="number" min="0" step="1" value="0" />
+
+          <label for="prodStock">Quantité en stock</label>
+          <input id="prodStock" type="number" min="0" step="1" value="10" />
+
+          <label for="prodThreshold">Seuil d'alerte stock faible</label>
+          <input id="prodThreshold" type="number" min="0" step="1" value="5" />
+
+          <button type="submit" class="secondary">Ajouter au stock</button>
+        </form>
+        <div id="productsList"><div class="sub">Chargement du stock...</div></div>
+      </div>
+
+      <!-- LISTE DES CLIENTS -->
       <div class="card">
-        <h2 style="margin:0 0 8px 0;font-size:18px;">Liste des clients</h2>
+        <h2>Liste des clients</h2>
         <div id="clientsList"><div class="sub">Chargement de vos clients...</div></div>
       </div>
 
-      <!-- OPTION 2 : SUIVI / HISTORIQUE DES PAIEMENTS -->
+      <!-- SUIVI DES PAIEMENTS -->
       <div class="card" id="paymentsCard">
-        <h2 style="margin:0 0 8px 0;font-size:18px;">Suivi des paiements</h2>
+        <h2>Suivi des paiements</h2>
         <div id="paymentsList"><div class="sub">Chargement des paiements...</div></div>
       </div>
     </div>
@@ -201,8 +311,16 @@
 
     const apiStatus = document.getElementById("apiStatus");
     const apiStatusAuth = document.getElementById("apiStatusAuth");
+    const planBadge = document.getElementById("planBadge");
+    const clientsCountLabel = document.getElementById("clientsCountLabel");
+    const upgradePremiumBtn = document.getElementById("upgradePremiumBtn");
+    const premiumFeedback = document.getElementById("premiumFeedback");
+
     const clientsList = document.getElementById("clientsList");
     const paymentsList = document.getElementById("paymentsList");
+    const expensesList = document.getElementById("expensesList");
+    const creditsList = document.getElementById("creditsList");
+    const productsList = document.getElementById("productsList");
     const feedback = document.getElementById("feedback");
     const subClientSelect = document.getElementById("subClientSelect");
     const subscriptionForm = document.getElementById("subscriptionForm");
@@ -213,6 +331,8 @@
     let isForgotPasswordMode = false;
     let isRecoverySession = false;
     let currentUserId = null;
+    let currentUserEmail = null;
+    let currentUserName = null;
 
     function escapeHtml(value) {
       return String(value ?? "")
@@ -221,6 +341,10 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    function formatAmount(amount, currency = "XOF") {
+      return `${Number(amount || 0).toLocaleString("fr-FR")} ${escapeHtml(currency)}`;
     }
 
     function formatDateFr(dateStr) {
@@ -236,11 +360,14 @@
         const label = normalized === "active" ? "Actif" : "Payé";
         return `<span class="badge active">${label}</span>`;
       }
-      if (normalized === "pending") {
-        return `<span class="badge pending">En attente</span>`;
+      if (normalized === "pending" || normalized === "partial") {
+        return `<span class="badge pending">${normalized === "partial" ? "Partiel" : "En attente"}</span>`;
       }
       if (normalized === "declined" || normalized === "canceled") {
         return `<span class="badge inactive">Échoué / Annulé</span>`;
+      }
+      if (normalized === "unpaid") {
+        return `<span class="badge pending">À encaisser</span>`;
       }
       return `<span class="badge inactive">Inactif</span>`;
     }
@@ -271,6 +398,13 @@
       subscriptionFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
       subscriptionFeedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
       subscriptionFeedback.innerHTML = htmlContent;
+    }
+
+    function showPremiumMessage(htmlContent, isError = false) {
+      premiumFeedback.style.display = "block";
+      premiumFeedback.style.borderColor = isError ? "#ef4444" : "#22c55e";
+      premiumFeedback.style.color = isError ? "#fca5a5" : "#bbf7d0";
+      premiumFeedback.innerHTML = htmlContent;
     }
 
     function setForgotPasswordMode(enabled) {
@@ -340,13 +474,17 @@
     function updateSessionUI(session) {
       if (session && session.user && !isRecoverySession) {
         currentUserId = session.user.id;
-        userEmailDisplay.textContent = session.user.email || currentUserId;
+        currentUserEmail = session.user.email || "";
+        currentUserName = session.user.user_metadata?.full_name || "Gérant Margeo";
+        userEmailDisplay.textContent = currentUserEmail || currentUserId;
         authCard.style.display = "none";
         resetPasswordCard.style.display = "none";
         appSection.style.display = "block";
         loadDashboardData();
       } else {
         currentUserId = null;
+        currentUserEmail = null;
+        currentUserName = null;
         userEmailDisplay.textContent = "";
         populateClientSelect([]);
         paymentsList.innerHTML = '<div class="sub">Connectez-vous pour voir les paiements.</div>';
@@ -458,6 +596,38 @@
       }
     }
 
+    async function loadSummary() {
+      if (!currentUserId) return;
+      try {
+        const res = await fetch(`${API_URL}/api/summary/${encodeURIComponent(currentUserId)}`);
+        if (!res.ok) return;
+        const s = await res.json();
+        const cur = s.currency || "XOF";
+
+        document.getElementById("kpiCollected").textContent = formatAmount(s.total_collected, cur);
+        document.getElementById("kpiExpenses").textContent = formatAmount(s.total_expenses, cur);
+
+        const marginEl = document.getElementById("kpiMargin");
+        marginEl.textContent = formatAmount(s.net_margin, cur);
+        marginEl.className = `kpi-val ${Number(s.net_margin) >= 0 ? "pos" : "neg"}`;
+
+        document.getElementById("kpiUnpaid").textContent = formatAmount(s.total_unpaid, cur);
+        clientsCountLabel.textContent = `${s.total_clients} / ${s.free_plan_limit}`;
+
+        if (s.premium_active) {
+          planBadge.textContent = "Pack Premium Actif";
+          planBadge.className = "badge active";
+          upgradePremiumBtn.textContent = "Renouveler / Gérer le Pack Premium";
+        } else {
+          planBadge.textContent = "Offre Gratuite";
+          planBadge.className = "badge inactive";
+          upgradePremiumBtn.textContent = `Passer au Pack Premium (${Number(s.premium_plan_amount || 10000).toLocaleString("fr-FR")} ${cur}/mois)`;
+        }
+      } catch (err) {
+        console.warn("Summary load error:", err);
+      }
+    }
+
     async function loadClients() {
       if (!currentUserId) return;
       clientsList.innerHTML = '<div class="sub">Chargement...</div>';
@@ -482,8 +652,8 @@
           const endText = endDate ? ` • Expire le ${escapeHtml(endDate)}` : "";
 
           return `
-            <div class="client-item">
-              <div class="client-header">
+            <div class="item-row">
+              <div class="item-header">
                 <strong>${escapeHtml(c.name || "Sans nom")}</strong>
                 ${statusBadge}
               </div>
@@ -519,7 +689,7 @@
           const dateLabel = formatDateFr(p.paid_at) || "En attente";
           return `
             <tr>
-              <td><strong>${escapeHtml(p.client_name || "Client")}</strong></td>
+              <td><strong>${escapeHtml(p.client_name || "Pack / Client")}</strong></td>
               <td>${amountFormatted}</td>
               <td>${renderStatusBadge(p.status)}</td>
               <td>${escapeHtml(dateLabel)}</td>
@@ -532,7 +702,7 @@
             <table>
               <thead>
                 <tr>
-                  <th>Client</th>
+                  <th>Libellé / Client</th>
                   <th>Montant</th>
                   <th>Statut</th>
                   <th>Date</th>
@@ -547,11 +717,182 @@
       }
     }
 
+    async function loadExpenses() {
+      if (!currentUserId) return;
+      try {
+        const res = await fetch(`${API_URL}/api/expenses/${encodeURIComponent(currentUserId)}`);
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data) || data.length === 0) {
+          expensesList.innerHTML = '<div class="sub" style="margin-top:10px;">Aucune dépense enregistrée.</div>';
+          return;
+        }
+        expensesList.innerHTML = data.map((exp) => `
+          <div class="item-row">
+            <div class="item-header">
+              <strong>${escapeHtml(exp.label)}</strong>
+              <span class="badge inactive">${escapeHtml(exp.category)}</span>
+            </div>
+            <div class="client-meta">
+              Montant : <strong>${formatAmount(exp.amount, exp.currency || "XOF")}</strong> • ${escapeHtml(formatDateFr(exp.expense_date) || "")}
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        expensesList.innerHTML = '<div class="sub">Erreur de chargement des dépenses.</div>';
+      }
+    }
+
+    async function loadCredits() {
+      if (!currentUserId) return;
+      try {
+        const res = await fetch(`${API_URL}/api/credits/${encodeURIComponent(currentUserId)}`);
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data) || data.length === 0) {
+          creditsList.innerHTML = '<div class="sub" style="margin-top:10px;">Aucun crédit client enregistré.</div>';
+          return;
+        }
+        creditsList.innerHTML = data.map((cr) => {
+          const remaining = Math.max(Number(cr.total_amount || 0) - Number(cr.paid_amount || 0), 0);
+          const cleanPhone = String(cr.client_phone || "").replace(/[^\d]/g, "");
+          const waText = encodeURIComponent(
+            `Bonjour ${cr.client_name}, rappel amical concernant "${cr.description}" : il reste ${remaining.toLocaleString("fr-FR")} ${cr.currency || "XOF"} à régler sur un total de ${Number(cr.total_amount || 0).toLocaleString("fr-FR")} ${cr.currency || "XOF"}. Merci.`
+          );
+          const waHref = cleanPhone
+            ? `https://wa.me/${cleanPhone}?text=${waText}`
+            : `https://wa.me/?text=${waText}`;
+
+          return `
+            <div class="item-row">
+              <div class="item-header">
+                <strong>${escapeHtml(cr.client_name)} — ${escapeHtml(cr.description)}</strong>
+                ${renderStatusBadge(cr.status)}
+              </div>
+              <div class="client-meta">
+                Total : <strong>${formatAmount(cr.total_amount, cr.currency || "XOF")}</strong> • Payé : ${formatAmount(cr.paid_amount, cr.currency || "XOF")} • Reste : <strong style="color:#fde047;">${formatAmount(remaining, cr.currency || "XOF")}</strong>
+              </div>
+              <div class="item-actions">
+                ${remaining > 0 ? `<a class="wa-link" href="${waHref}" target="_blank" rel="noopener">Relancer WhatsApp</a>` : ""}
+                ${remaining > 0 ? `<button type="button" class="sm" onclick="settleCredit(${cr.id})">Marquer soldé</button>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        creditsList.innerHTML = '<div class="sub">Erreur de chargement des crédits.</div>';
+      }
+    }
+
+    async function settleCredit(creditId) {
+      if (!currentUserId) return;
+      try {
+        const res = await fetch(`${API_URL}/api/credits/${creditId}/settle`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: currentUserId })
+        });
+        if (res.ok) {
+          await Promise.all([loadCredits(), loadSummary()]);
+        }
+      } catch (err) {
+        console.warn("Settle credit error:", err);
+      }
+    }
+
+    async function loadProducts() {
+      if (!currentUserId) return;
+      try {
+        const res = await fetch(`${API_URL}/api/products/${encodeURIComponent(currentUserId)}`);
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data) || data.length === 0) {
+          productsList.innerHTML = '<div class="sub" style="margin-top:10px;">Aucun produit en stock.</div>';
+          return;
+        }
+        productsList.innerHTML = data.map((pr) => {
+          const isLow = Number(pr.stock_quantity) <= Number(pr.low_stock_threshold ?? 5);
+          return `
+            <div class="item-row">
+              <div class="item-header">
+                <strong>${escapeHtml(pr.name)}</strong>
+                <span class="badge ${isLow ? "pending" : "active"}">${isLow ? "Stock faible" : "En stock"} (${Number(pr.stock_quantity)})</span>
+              </div>
+              <div class="client-meta">
+                Prix : <strong>${formatAmount(pr.price, pr.currency || "XOF")}</strong> • Seuil alerte : ${Number(pr.low_stock_threshold ?? 5)}
+              </div>
+              <div class="item-actions">
+                <button type="button" class="sm secondary" onclick="adjustProduct(${pr.id}, -1)">-1 Vente</button>
+                <button type="button" class="sm secondary" onclick="adjustProduct(${pr.id}, 1)">+1 Entrée</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        productsList.innerHTML = '<div class="sub">Erreur de chargement du stock.</div>';
+      }
+    }
+
+    async function adjustProduct(productId, delta) {
+      if (!currentUserId) return;
+      try {
+        const res = await fetch(`${API_URL}/api/products/${productId}/adjust`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: currentUserId, delta })
+        });
+        if (res.ok) {
+          await loadProducts();
+        }
+      } catch (err) {
+        console.warn("Adjust stock error:", err);
+      }
+    }
+
     async function loadDashboardData() {
-      await Promise.all([loadClients(), loadPayments()]);
+      await Promise.all([
+        loadSummary(),
+        loadClients(),
+        loadPayments(),
+        loadExpenses(),
+        loadCredits(),
+        loadProducts()
+      ]);
     }
 
     document.getElementById("loadClientsBtn").addEventListener("click", loadDashboardData);
+
+    upgradePremiumBtn.addEventListener("click", async () => {
+      if (!currentUserId) return;
+      upgradePremiumBtn.disabled = true;
+      try {
+        const res = await fetch(`${API_URL}/api/premium/checkout`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: currentUserId,
+            email: currentUserEmail,
+            full_name: currentUserName,
+            billing_cycle: "monthly",
+            currency: "XOF"
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.payment_url) {
+          showPremiumMessage(data.error || "Impossible de générer le lien Pack Premium.", true);
+          return;
+        }
+        showPremiumMessage(`
+          <div>Lien Pack Premium généré :</div>
+          <a href="${escapeHtml(data.payment_url)}" target="_blank" rel="noopener"
+             style="display:inline-block;margin-top:8px;padding:10px 14px;background:#22c55e;color:#052e16;font-weight:700;border-radius:8px;text-decoration:none;">
+            Régler mon Pack Premium sur FedaPay
+          </a>
+        `, false);
+        loadPayments();
+      } catch (err) {
+        showPremiumMessage("Erreur réseau vers le serveur Margeo.", true);
+      } finally {
+        upgradePremiumBtn.disabled = false;
+      }
+    });
 
     document.getElementById("clientForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -576,7 +917,7 @@
         }
         showMessage("Client enregistré avec succès !");
         document.getElementById("clientForm").reset();
-        loadClients();
+        await Promise.all([loadClients(), loadSummary()]);
       } catch (err) {
         showMessage("Erreur réseau lors de l'enregistrement.", true);
       }
@@ -636,6 +977,90 @@
       } finally {
         subSubmitBtn.disabled = false;
         subSubmitBtn.textContent = "Générer le lien de paiement FedaPay";
+      }
+    });
+
+    document.getElementById("expenseForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUserId) return;
+      const label = document.getElementById("expLabel").value.trim();
+      const category = document.getElementById("expCategory").value;
+      const amount = Number(document.getElementById("expAmount").value);
+
+      try {
+        const res = await fetch(`${API_URL}/api/expenses`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: currentUserId, label, category, amount, currency: "XOF" })
+        });
+        if (res.ok) {
+          document.getElementById("expenseForm").reset();
+          await Promise.all([loadExpenses(), loadSummary()]);
+        }
+      } catch (err) {
+        console.warn("Expense submit error:", err);
+      }
+    });
+
+    document.getElementById("creditForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUserId) return;
+      const client_name = document.getElementById("credClientName").value.trim();
+      const client_phone = document.getElementById("credClientPhone").value.trim();
+      const description = document.getElementById("credDesc").value.trim();
+      const total_amount = Number(document.getElementById("credTotal").value);
+      const paid_amount = Number(document.getElementById("credPaid").value || 0);
+
+      try {
+        const res = await fetch(`${API_URL}/api/credits`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: currentUserId,
+            client_name,
+            client_phone,
+            description,
+            total_amount,
+            paid_amount,
+            currency: "XOF"
+          })
+        });
+        if (res.ok) {
+          document.getElementById("creditForm").reset();
+          await Promise.all([loadCredits(), loadSummary()]);
+        }
+      } catch (err) {
+        console.warn("Credit submit error:", err);
+      }
+    });
+
+    document.getElementById("productForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentUserId) return;
+      const name = document.getElementById("prodName").value.trim();
+      const price = Number(document.getElementById("prodPrice").value || 0);
+      const stock_quantity = parseInt(document.getElementById("prodStock").value || "0", 10);
+      const low_stock_threshold = parseInt(document.getElementById("prodThreshold").value || "5", 10);
+
+      try {
+        const res = await fetch(`${API_URL}/api/products`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: currentUserId,
+            name,
+            price,
+            stock_quantity,
+            low_stock_threshold,
+            currency: "XOF"
+          })
+        });
+        if (res.ok) {
+          document.getElementById("productForm").reset();
+          await loadProducts();
+        }
+      } catch (err) {
+        console.warn("Product submit error:", err);
       }
     });
 
