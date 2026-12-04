@@ -39,8 +39,9 @@
     .badge.pending { background: #422006; color: #fde047; border: 1px solid #ca8a04; }
     .item-row { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; margin-top: 10px; }
     .item-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .item-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .item-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
     .client-meta { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+    .installment-list { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #334155; font-size: 12px; color: #cbd5e1; }
     .table-wrap { overflow-x: auto; margin-top: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #334155; white-space: nowrap; }
@@ -50,9 +51,13 @@
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tab-btn { margin-top: 0; background: #0f172a; color: #94a3b8; border: 1px solid #334155; }
     .tab-btn.active { background: #22c55e; color: #052e16; border-color: #22c55e; }
+    .export-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; }
     .legal-bar { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 8px; font-size: 12px; }
     .legal-bar button { margin-top: 0; width: auto; padding: 4px 6px; background: none; color: #94a3b8; font-size: 12px; font-weight: 500; text-decoration: underline; }
     .legal-text { font-size: 13px; line-height: 1.55; color: #cbd5e1; white-space: pre-line; }
+    .receipt-box { background: #ffffff; color: #0f172a; border-radius: 12px; padding: 18px; margin-top: 10px; }
+    .receipt-box h3 { margin: 0 0 4px 0; font-size: 18px; }
+    .receipt-line { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -72,8 +77,8 @@
 
       <div class="b2b-grid">
         <div class="b2b-item"><strong>Trésorerie &amp; Marge nette :</strong> suivez vos encaissements, vos dépenses et votre marge réelle.</div>
-        <div class="b2b-item"><strong>Crédits clients &amp; Relance WhatsApp :</strong> suivez les impayés et relancez vos clients en 1 clic.</div>
-        <div class="b2b-item"><strong>Paiements FedaPay &amp; Mini-stock :</strong> encaissez via Mobile Money et suivez vos niveaux de stock.</div>
+        <div class="b2b-item"><strong>Crédits clients &amp; Relance WhatsApp :</strong> acomptes, échéances et relance en 1 clic.</div>
+        <div class="b2b-item"><strong>Stock connecté &amp; Exports :</strong> chaque vente met à jour le stock et la marge, avec exports CSV et reçus.</div>
       </div>
 
       <div class="tabs">
@@ -149,6 +154,14 @@
             <div class="kpi-label">Crédits à encaisser</div>
             <div id="kpiUnpaid" class="kpi-val warn">0 XOF</div>
           </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Valeur du stock</div>
+            <div id="kpiStockValue" class="kpi-val">0 XOF</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">Alertes stock faible</div>
+            <div id="kpiLowStock" class="kpi-val warn">0 article</div>
+          </div>
         </div>
 
         <div id="premiumBox" style="margin-top:12px;padding:12px;border-radius:10px;background:#0f172a;border:1px solid #334155;">
@@ -208,6 +221,28 @@
         <div id="subscriptionFeedback" class="msg" style="display:none;"></div>
       </div>
 
+      <!-- PRODUITS & MINI-STOCK CONNECTÉ AUX VENTES ET DÉPENSES -->
+      <div class="card" id="productsCard">
+        <h2>Catalogue &amp; stock connecté</h2>
+        <div class="sub">Une vente (-1) déduit le stock et ajoute le prix de vente aux encaissements. Une entrée (+1) peut enregistrer le coût d'achat en dépense.</div>
+        <form id="productForm">
+          <label for="prodName">Nom du produit / service *</label>
+          <input id="prodName" type="text" required placeholder="Ex: Pack Transformation 5kg" />
+
+          <label for="prodPrice">Prix de vente unitaire (XOF)</label>
+          <input id="prodPrice" type="number" min="0" step="1" value="0" />
+
+          <label for="prodStock">Quantité initiale en stock</label>
+          <input id="prodStock" type="number" min="0" step="1" value="10" />
+
+          <label for="prodThreshold">Seuil d'alerte stock faible</label>
+          <input id="prodThreshold" type="number" min="0" step="1" value="5" />
+
+          <button type="submit" class="secondary">Ajouter au stock</button>
+        </form>
+        <div id="productsList"><div class="sub">Chargement du stock...</div></div>
+      </div>
+
       <!-- DÉPENSES & MARGE NETTE -->
       <div class="card" id="expensesCard">
         <h2>Enregistrer une dépense</h2>
@@ -232,9 +267,9 @@
         <div id="expensesList"><div class="sub">Chargement des dépenses...</div></div>
       </div>
 
-      <!-- CRÉDITS CLIENTS & RELANCE WHATSAPP -->
+      <!-- CRÉDITS CLIENTS, ACOMPTES & RELANCE WHATSAPP -->
       <div class="card" id="creditsCard">
-        <h2>Crédits clients &amp; relances</h2>
+        <h2>Crédits clients, acomptes &amp; relances</h2>
         <form id="creditForm">
           <label for="credClientName">Nom du client *</label>
           <input id="credClientName" type="text" required placeholder="Ex: Koné Awa" />
@@ -248,33 +283,27 @@
           <label for="credTotal">Montant total (XOF) *</label>
           <input id="credTotal" type="number" required min="1" step="1" placeholder="Ex: 25000" />
 
-          <label for="credPaid">Déjà payé / Acompte (XOF)</label>
+          <label for="credPaid">Déjà payé / Acompte initial (XOF)</label>
           <input id="credPaid" type="number" min="0" step="1" value="0" />
+
+          <label for="credDueDate">Date d'échéance (optionnel)</label>
+          <input id="credDueDate" type="date" />
 
           <button type="submit">Enregistrer le crédit client</button>
         </form>
         <div id="creditsList"><div class="sub">Chargement des crédits...</div></div>
       </div>
 
-      <!-- PRODUITS & MINI-STOCK -->
-      <div class="card" id="productsCard">
-        <h2>Catalogue &amp; mini-stock</h2>
-        <form id="productForm">
-          <label for="prodName">Nom du produit / service *</label>
-          <input id="prodName" type="text" required placeholder="Ex: Pack Transformation 5kg" />
-
-          <label for="prodPrice">Prix unitaire (XOF)</label>
-          <input id="prodPrice" type="number" min="0" step="1" value="0" />
-
-          <label for="prodStock">Quantité en stock</label>
-          <input id="prodStock" type="number" min="0" step="1" value="10" />
-
-          <label for="prodThreshold">Seuil d'alerte stock faible</label>
-          <input id="prodThreshold" type="number" min="0" step="1" value="5" />
-
-          <button type="submit" class="secondary">Ajouter au stock</button>
-        </form>
-        <div id="productsList"><div class="sub">Chargement du stock...</div></div>
+      <!-- EXPORTS COMPTABLES CSV -->
+      <div class="card">
+        <h2>Exports comptables (CSV / Excel)</h2>
+        <div class="sub">Téléchargez vos journaux au format CSV pour votre comptabilité ou votre banque.</div>
+        <div class="export-grid">
+          <button type="button" class="secondary" onclick="downloadCsv('payments')">Exporter Ventes / Paiements</button>
+          <button type="button" class="secondary" onclick="downloadCsv('expenses')">Exporter Dépenses</button>
+          <button type="button" class="secondary" onclick="downloadCsv('credits')">Exporter Crédits Clients</button>
+          <button type="button" class="secondary" onclick="downloadCsv('clients')">Exporter Fichier Clients</button>
+        </div>
       </div>
 
       <!-- LISTE DES CLIENTS -->
@@ -283,10 +312,11 @@
         <div id="clientsList"><div class="sub">Chargement de vos clients...</div></div>
       </div>
 
-      <!-- SUIVI DES PAIEMENTS -->
+      <!-- SUIVI DES PAIEMENTS & REÇUS -->
       <div class="card" id="paymentsCard">
-        <h2>Suivi des paiements</h2>
+        <h2>Suivi des paiements &amp; reçus</h2>
         <div id="paymentsList"><div class="sub">Chargement des paiements...</div></div>
+        <div id="receiptPreview" style="display:none;"></div>
       </div>
     </div>
 
@@ -336,6 +366,7 @@
 
     const clientsList = document.getElementById("clientsList");
     const paymentsList = document.getElementById("paymentsList");
+    const receiptPreview = document.getElementById("receiptPreview");
     const expensesList = document.getElementById("expensesList");
     const creditsList = document.getElementById("creditsList");
     const productsList = document.getElementById("productsList");
@@ -355,7 +386,9 @@
     let currentUserId = null;
     let currentUserEmail = null;
     let currentUserName = null;
+    let currentBusinessName = null;
     let currentAccessToken = null;
+    let cachedPayments = [];
 
     const LEGAL_DOCS = {
       cgu: {
@@ -555,6 +588,7 @@
         currentUserId = session.user.id;
         currentUserEmail = session.user.email || "";
         currentUserName = session.user.user_metadata?.full_name || "Gérant Margeo";
+        currentBusinessName = session.user.user_metadata?.business_name || "Entreprise Margeo";
         currentAccessToken = session.access_token || null;
         userEmailDisplay.textContent = currentUserEmail || currentUserId;
         authCard.style.display = "none";
@@ -565,6 +599,7 @@
         currentUserId = null;
         currentUserEmail = null;
         currentUserName = null;
+        currentBusinessName = null;
         currentAccessToken = null;
         userEmailDisplay.textContent = "";
         populateClientSelect([]);
@@ -694,6 +729,10 @@
         marginEl.className = `kpi-val ${Number(s.net_margin) >= 0 ? "pos" : "neg"}`;
 
         document.getElementById("kpiUnpaid").textContent = formatAmount(s.total_unpaid, cur);
+        document.getElementById("kpiStockValue").textContent = formatAmount(s.stock_value, cur);
+        const lowCount = Number(s.low_stock_count || 0);
+        document.getElementById("kpiLowStock").textContent = `${lowCount} article${lowCount > 1 ? "s" : ""}`;
+
         clientsCountLabel.textContent = `${s.total_clients} / ${s.free_plan_limit}`;
 
         if (s.premium_active) {
@@ -752,6 +791,29 @@
       }
     }
 
+    function showReceipt(paymentIndex) {
+      const p = cachedPayments[paymentIndex];
+      if (!p) return;
+      const dateStr = formatDateFr(p.paid_at) || new Date().toLocaleDateString("fr-FR");
+      receiptPreview.style.display = "block";
+      receiptPreview.innerHTML = `
+        <div class="receipt-box">
+          <h3>REÇU DE PAIEMENT — ${escapeHtml(currentBusinessName || "Margeo")}</h3>
+          <div style="font-size:12px;color:#475569;margin-bottom:10px;">Émis par ${escapeHtml(currentUserName || "Gérant")} (${escapeHtml(currentUserEmail || "")})</div>
+          <div class="receipt-line"><span>Référence</span><strong>${escapeHtml(p.fedapay_transaction_id || `REC-${p.id}`)}</strong></div>
+          <div class="receipt-line"><span>Client / Objet</span><strong>${escapeHtml(p.client_name || p.plan_name || "Vente comptoir")}</strong></div>
+          <div class="receipt-line"><span>Montant réglé</span><strong>${formatAmount(p.amount, p.currency || "XOF")}</strong></div>
+          <div class="receipt-line"><span>Statut</span><strong>${escapeHtml((p.status || "").toUpperCase())}</strong></div>
+          <div class="receipt-line" style="border-bottom:none;"><span>Date</span><strong>${escapeHtml(dateStr)}</strong></div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button type="button" class="sm" onclick="window.print()">Imprimer / PDF</button>
+            <button type="button" class="sm secondary" onclick="document.getElementById('receiptPreview').style.display='none'">Fermer</button>
+          </div>
+        </div>
+      `;
+      receiptPreview.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
     async function loadPayments() {
       if (!currentUserId) return;
       paymentsList.innerHTML = '<div class="sub">Chargement des paiements...</div>';
@@ -764,19 +826,23 @@
           return;
         }
         if (!Array.isArray(data) || data.length === 0) {
+          cachedPayments = [];
           paymentsList.innerHTML = '<div class="sub">Aucun paiement enregistré pour le moment.</div>';
           return;
         }
 
-        const rowsHtml = data.map((p) => {
+        cachedPayments = data;
+        const rowsHtml = data.map((p, idx) => {
           const amountFormatted = `${Number(p.amount || 0).toLocaleString("fr-FR")} ${escapeHtml(p.currency || "XOF")}`;
           const dateLabel = formatDateFr(p.paid_at) || "En attente";
+          const isPaid = ["approved", "paid"].includes((p.status || "").toLowerCase());
           return `
             <tr>
-              <td><strong>${escapeHtml(p.client_name || "Pack / Client")}</strong></td>
+              <td><strong>${escapeHtml(p.client_name || p.plan_name || "Vente / Pack")}</strong></td>
               <td>${amountFormatted}</td>
               <td>${renderStatusBadge(p.status)}</td>
               <td>${escapeHtml(dateLabel)}</td>
+              <td>${isPaid ? `<button type="button" class="sm secondary" onclick="showReceipt(${idx})">Reçu</button>` : "-"}</td>
             </tr>
           `;
         }).join("");
@@ -790,6 +856,7 @@
                   <th>Montant</th>
                   <th>Statut</th>
                   <th>Date</th>
+                  <th>Justificatif</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
@@ -840,12 +907,21 @@
         creditsList.innerHTML = data.map((cr) => {
           const remaining = Math.max(Number(cr.total_amount || 0) - Number(cr.paid_amount || 0), 0);
           const cleanPhone = String(cr.client_phone || "").replace(/[^\d]/g, "");
+          const dueLabel = formatDateFr(cr.due_date);
+          const dueSuffix = dueLabel ? ` (échéance : ${dueLabel})` : "";
           const waText = encodeURIComponent(
-            `Bonjour ${cr.client_name}, rappel amical concernant "${cr.description}" : il reste ${remaining.toLocaleString("fr-FR")} ${cr.currency || "XOF"} à régler sur un total de ${Number(cr.total_amount || 0).toLocaleString("fr-FR")} ${cr.currency || "XOF"}. Merci.`
+            `Bonjour ${cr.client_name}, rappel amical concernant "${cr.description}"${dueSuffix} : il reste ${remaining.toLocaleString("fr-FR")} ${cr.currency || "XOF"} à régler sur un total de ${Number(cr.total_amount || 0).toLocaleString("fr-FR")} ${cr.currency || "XOF"}. Merci.`
           );
           const waHref = cleanPhone
             ? `https://wa.me/${cleanPhone}?text=${waText}`
             : `https://wa.me/?text=${waText}`;
+
+          const installments = Array.isArray(cr.installments) ? cr.installments : [];
+          const installmentsHtml = installments.length > 0
+            ? `<div class="installment-list"><strong>Versements :</strong> ${installments
+                .map((i) => `${formatAmount(i.amount, i.currency || cr.currency || "XOF")} (${escapeHtml(formatDateFr(i.paid_at) || "")})`)
+                .join(" • ")}</div>`
+            : "";
 
           return `
             <div class="item-row">
@@ -854,10 +930,12 @@
                 ${renderStatusBadge(cr.status)}
               </div>
               <div class="client-meta">
-                Total : <strong>${formatAmount(cr.total_amount, cr.currency || "XOF")}</strong> • Payé : ${formatAmount(cr.paid_amount, cr.currency || "XOF")} • Reste : <strong style="color:#fde047;">${formatAmount(remaining, cr.currency || "XOF")}</strong>
+                Total : <strong>${formatAmount(cr.total_amount, cr.currency || "XOF")}</strong> • Payé : ${formatAmount(cr.paid_amount, cr.currency || "XOF")} • Reste : <strong style="color:#fde047;">${formatAmount(remaining, cr.currency || "XOF")}</strong>${dueLabel ? ` • Échéance : ${escapeHtml(dueLabel)}` : ""}
               </div>
+              ${installmentsHtml}
               <div class="item-actions">
                 ${remaining > 0 ? `<a class="wa-link" href="${waHref}" target="_blank" rel="noopener">Relancer WhatsApp</a>` : ""}
+                ${remaining > 0 ? `<button type="button" class="sm secondary" onclick="partialCredit(${cr.id})">+ Acompte</button>` : ""}
                 ${remaining > 0 ? `<button type="button" class="sm" onclick="settleCredit(${cr.id})">Marquer soldé</button>` : ""}
               </div>
             </div>
@@ -865,6 +943,27 @@
         }).join("");
       } catch (err) {
         creditsList.innerHTML = '<div class="sub">Erreur de chargement des crédits.</div>';
+      }
+    }
+
+    async function partialCredit(creditId) {
+      if (!currentUserId) return;
+      const val = window.prompt("Montant de l'acompte encaissé (XOF) :");
+      const amountNum = Number(val);
+      if (!val || Number.isNaN(amountNum) || amountNum <= 0) return;
+
+      try {
+        const headers = await getAuthHeaders(true);
+        const res = await fetch(`${API_URL}/api/credits/${creditId}/settle`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ user_id: currentUserId, add_amount: amountNum })
+        });
+        if (res.ok) {
+          await Promise.all([loadCredits(), loadSummary()]);
+        }
+      } catch (err) {
+        console.warn("Partial credit error:", err);
       }
     }
 
@@ -904,11 +1003,11 @@
                 <span class="badge ${isLow ? "pending" : "active"}">${isLow ? "Stock faible" : "En stock"} (${Number(pr.stock_quantity)})</span>
               </div>
               <div class="client-meta">
-                Prix : <strong>${formatAmount(pr.price, pr.currency || "XOF")}</strong> • Seuil alerte : ${Number(pr.low_stock_threshold ?? 5)}
+                Prix vente : <strong>${formatAmount(pr.price, pr.currency || "XOF")}</strong> • Seuil alerte : ${Number(pr.low_stock_threshold ?? 5)}
               </div>
               <div class="item-actions">
-                <button type="button" class="sm secondary" onclick="adjustProduct(${pr.id}, -1)">-1 Vente</button>
-                <button type="button" class="sm secondary" onclick="adjustProduct(${pr.id}, 1)">+1 Entrée</button>
+                <button type="button" class="sm" onclick="sellProduct(${pr.id})">-1 Vente (Encaisser)</button>
+                <button type="button" class="sm secondary" onclick="restockProduct(${pr.id})">+1 Entrée stock</button>
               </div>
             </div>
           `;
@@ -918,20 +1017,71 @@
       }
     }
 
-    async function adjustProduct(productId, delta) {
+    async function sellProduct(productId) {
       if (!currentUserId) return;
       try {
         const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/products/${productId}/adjust`, {
           method: "POST",
           headers,
-          body: JSON.stringify({ user_id: currentUserId, delta })
+          body: JSON.stringify({ user_id: currentUserId, delta: -1, record_sale: true })
         });
         if (res.ok) {
-          await loadProducts();
+          await Promise.all([loadProducts(), loadPayments(), loadSummary()]);
+        } else {
+          const errData = await res.json();
+          alert(errData.error || "Impossible d'enregistrer la vente.");
         }
       } catch (err) {
-        console.warn("Adjust stock error:", err);
+        console.warn("Sell product error:", err);
+      }
+    }
+
+    async function restockProduct(productId) {
+      if (!currentUserId) return;
+      const costInput = window.prompt("Coût d'achat pour cette entrée de stock (XOF) — laisser 0 si aucun :", "0");
+      if (costInput === null) return;
+      const purchaseCost = Math.max(Number(costInput || 0), 0);
+
+      try {
+        const headers = await getAuthHeaders(true);
+        const res = await fetch(`${API_URL}/api/products/${productId}/adjust`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            user_id: currentUserId,
+            delta: 1,
+            purchase_cost: Number.isNaN(purchaseCost) ? 0 : purchaseCost
+          })
+        });
+        if (res.ok) {
+          await Promise.all([loadProducts(), loadExpenses(), loadSummary()]);
+        }
+      } catch (err) {
+        console.warn("Restock product error:", err);
+      }
+    }
+
+    async function downloadCsv(type) {
+      if (!currentUserId) return;
+      try {
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/export/${encodeURIComponent(type)}/${encodeURIComponent(currentUserId)}`, { headers });
+        if (!res.ok) {
+          alert("Impossible de générer l'export CSV.");
+          return;
+        }
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `margeo-${type}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      } catch (err) {
+        alert("Erreur réseau lors du téléchargement CSV.");
       }
     }
 
@@ -1103,6 +1253,7 @@
       const description = document.getElementById("credDesc").value.trim();
       const total_amount = Number(document.getElementById("credTotal").value);
       const paid_amount = Number(document.getElementById("credPaid").value || 0);
+      const due_date = document.getElementById("credDueDate").value || null;
 
       try {
         const headers = await getAuthHeaders(true);
@@ -1116,6 +1267,7 @@
             description,
             total_amount,
             paid_amount,
+            due_date,
             currency: "XOF"
           })
         });
@@ -1152,7 +1304,7 @@
         });
         if (res.ok) {
           document.getElementById("productForm").reset();
-          await loadProducts();
+          await Promise.all([loadProducts(), loadSummary()]);
         }
       } catch (err) {
         console.warn("Product submit error:", err);
