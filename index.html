@@ -28,9 +28,12 @@
     label { display: block; font-size: 13px; color: #cbd5e1; margin-top: 10px; margin-bottom: 4px; }
     input, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 15px; }
     button { margin-top: 12px; width: 100%; padding: 12px; border: none; border-radius: 10px; background: #22c55e; color: #052e16; font-weight: 700; font-size: 15px; cursor: pointer; }
+    button.google-btn { background: #ffffff; color: #0f172a; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 0; border: 1px solid #cbd5e1; }
     button.secondary { background: #334155; color: #f8fafc; margin-top: 8px; }
     button.danger { background: #7f1d1d; color: #fecaca; margin-top: 8px; }
     button.sm { width: auto; padding: 7px 11px; font-size: 12px; margin-top: 0; border-radius: 8px; }
+    .divider { display: flex; align-items: center; gap: 10px; color: #94a3b8; font-size: 12px; margin: 14px 0 8px 0; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #334155; }
     .link-btn { background: none; border: none; color: #93c5fd; font-size: 13px; font-weight: 600; padding: 6px 0; margin-top: 10px; width: auto; text-align: left; cursor: pointer; text-decoration: underline; }
     .wa-link { display: inline-block; padding: 7px 11px; border-radius: 8px; background: #166534; color: #dcfce7; font-size: 12px; font-weight: 700; text-decoration: none; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #14532d; color: #86efac; }
@@ -58,6 +61,29 @@
     .receipt-box { background: #ffffff; color: #0f172a; border-radius: 12px; padding: 18px; margin-top: 10px; }
     .receipt-box h3 { margin: 0 0 4px 0; font-size: 18px; }
     .receipt-line { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+
+    /* Sélecteur de moyen de paiement par logo uniquement */
+    .method-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 10px; }
+    .method-card {
+      margin-top: 0;
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      padding: 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      min-height: 62px;
+    }
+    .method-card.selected { border-color: #22c55e; background: #132a1e; }
+    .pin-step-box {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid #22c55e;
+    }
   </style>
 </head>
 <body>
@@ -67,7 +93,7 @@
       <button id="installBtn" style="background:#fff;color:#1e3a8a;margin-top:8px;">Installer l'application</button>
     </div>
 
-    <!-- ÉCRAN CONNEXION / INSCRIPTION + VITRINE B2B -->
+    <!-- ÉCRAN CONNEXION / INSCRIPTION + CONNEXION GOOGLE 1 CLIC -->
     <div id="authCard" class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h1>Margeo</h1>
@@ -80,6 +106,18 @@
         <div class="b2b-item"><strong>Crédits clients &amp; Relance WhatsApp :</strong> acomptes, échéances et relance en 1 clic.</div>
         <div class="b2b-item"><strong>Stock connecté &amp; Exports :</strong> chaque vente met à jour le stock et la marge, avec exports CSV et reçus.</div>
       </div>
+
+      <button type="button" id="googleLoginBtn" class="google-btn" aria-label="Continuer avec Google">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-8.77z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.26v3.1C3.23 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.26C.46 8.22 0 10.05 0 12s.46 3.78 1.26 5.38l4.02-3.1z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.23 2.7 1.26 6.62l4.02 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/>
+        </svg>
+        <span>Continuer avec Google</span>
+      </button>
+
+      <div class="divider">ou avec votre adresse e-mail</div>
 
       <div class="tabs">
         <button type="button" id="tabLogin" class="tab-btn active">Se connecter</button>
@@ -168,12 +206,83 @@
           <div id="premiumStatusText" style="font-size:13px;color:#cbd5e1;">
             Limite gratuite : <strong id="clientsCountLabel">0 / 5</strong> clients. Passez au <strong>Pack Premium</strong> pour clients illimités.
           </div>
-          <button type="button" id="upgradePremiumBtn">Passer au Pack Premium (FedaPay)</button>
+          <button type="button" id="upgradePremiumBtn">Passer au Pack Premium</button>
           <div id="premiumFeedback" class="msg" style="display:none;"></div>
         </div>
 
         <button class="secondary" id="loadClientsBtn">Actualiser tout le tableau de bord</button>
         <button class="danger" id="logoutBtn">Déconnexion</button>
+      </div>
+
+      <!-- CHOIX DU MOYEN DE PAIEMENT (LOGOS UNIQUEMENT) & CONFIRMATION PIN -->
+      <div class="card" id="paymentMethodCard">
+        <h2>Choisir le moyen de paiement</h2>
+        <div class="sub">Sélectionnez un opérateur mobile ou la carte bancaire</div>
+
+        <div class="method-grid" role="group" aria-label="Moyens de paiement">
+          <button type="button" class="method-card selected" data-method="mtn" aria-label="MTN MoMo">
+            <svg height="26" viewBox="0 0 120 34" aria-hidden="true">
+              <rect rx="6" width="120" height="34" fill="#FFCC00"/>
+              <text x="60" y="22" text-anchor="middle" font-size="14" font-weight="800" fill="#0f172a">MTN MoMo</text>
+            </svg>
+          </button>
+
+          <button type="button" class="method-card" data-method="moov" aria-label="Moov Money">
+            <svg height="26" viewBox="0 0 120 34" aria-hidden="true">
+              <rect rx="6" width="120" height="34" fill="#0066B3"/>
+              <text x="60" y="22" text-anchor="middle" font-size="13" font-weight="800" fill="#FF7900">Moov Money</text>
+            </svg>
+          </button>
+
+          <button type="button" class="method-card" data-method="orange" aria-label="Orange Money">
+            <svg height="26" viewBox="0 0 126 34" aria-hidden="true">
+              <rect rx="6" width="126" height="34" fill="#111827"/>
+              <rect x="6" y="7" width="20" height="20" rx="4" fill="#FF7900"/>
+              <text x="76" y="22" text-anchor="middle" font-size="12.5" font-weight="800" fill="#FF7900">Orange Money</text>
+            </svg>
+          </button>
+
+          <button type="button" class="method-card" data-method="card" aria-label="Carte bancaire">
+            <svg height="26" viewBox="0 0 120 34" aria-hidden="true">
+              <rect rx="6" width="120" height="34" fill="#1e293b" stroke="#64748b"/>
+              <circle cx="48" cy="17" r="9" fill="#EB001B" opacity="0.9"/>
+              <circle cx="58" cy="17" r="9" fill="#F79E1B" opacity="0.9"/>
+              <text x="86" y="21" text-anchor="middle" font-size="12" font-weight="800" fill="#f8fafc">CARTE</text>
+            </svg>
+          </button>
+        </div>
+
+        <div id="mobilePhoneFields">
+          <label for="payerPhoneInput">Numéro Mobile Money *</label>
+          <input id="payerPhoneInput" type="tel" placeholder="Ex: 07 00 00 00 00" />
+        </div>
+
+        <div id="cardFormFields" style="display:none;">
+          <label for="cardNumberInput">Numéro de carte *</label>
+          <input id="cardNumberInput" type="text" inputmode="numeric" placeholder="1234 5678 9012 3456" />
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <label for="cardExpiryInput">Expiration (MM/AA) *</label>
+              <input id="cardExpiryInput" type="text" placeholder="12/28" />
+            </div>
+            <div>
+              <label for="cardCvcInput">Code de sécurité *</label>
+              <input id="cardCvcInput" type="text" inputmode="numeric" placeholder="123" />
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="proceedPaymentBtn">Valider et ouvrir le paiement</button>
+
+        <div id="pinPromptBox" class="pin-step-box" style="display:none;">
+          <div id="pinPromptText" style="font-size:14px;font-weight:700;color:#86efac;"></div>
+          <div id="pinSubText" style="font-size:12px;color:#cbd5e1;margin-top:4px;"></div>
+          <a id="pinOpenLink" href="#" target="_blank" rel="noopener"
+             style="display:inline-block;margin-top:10px;padding:10px 14px;background:#22c55e;color:#052e16;font-weight:700;border-radius:8px;text-decoration:none;">
+            Saisir mon code PIN et confirmer
+          </a>
+        </div>
       </div>
 
       <!-- AJOUTER UN CLIENT -->
@@ -194,9 +303,9 @@
         <div id="feedback" class="msg" style="display:none;"></div>
       </div>
 
-      <!-- ABONNEMENTS & PAIEMENT FEDAPAY -->
+      <!-- ABONNEMENTS & PAIEMENT -->
       <div class="card" id="subscriptionCard">
-        <h2>Créer un abonnement (FedaPay)</h2>
+        <h2>Créer un abonnement</h2>
         <form id="subscriptionForm">
           <label for="subClientSelect">Choisir un client existant *</label>
           <select id="subClientSelect" required>
@@ -216,7 +325,7 @@
             <option value="yearly">Annuel</option>
           </select>
 
-          <button type="submit" id="subSubmitBtn">Générer le lien de paiement FedaPay</button>
+          <button type="submit" id="subSubmitBtn">Passer au paiement</button>
         </form>
         <div id="subscriptionFeedback" class="msg" style="display:none;"></div>
       </div>
@@ -364,6 +473,15 @@
     const upgradePremiumBtn = document.getElementById("upgradePremiumBtn");
     const premiumFeedback = document.getElementById("premiumFeedback");
 
+    const mobilePhoneFields = document.getElementById("mobilePhoneFields");
+    const cardFormFields = document.getElementById("cardFormFields");
+    const payerPhoneInput = document.getElementById("payerPhoneInput");
+    const proceedPaymentBtn = document.getElementById("proceedPaymentBtn");
+    const pinPromptBox = document.getElementById("pinPromptBox");
+    const pinPromptText = document.getElementById("pinPromptText");
+    const pinSubText = document.getElementById("pinSubText");
+    const pinOpenLink = document.getElementById("pinOpenLink");
+
     const clientsList = document.getElementById("clientsList");
     const paymentsList = document.getElementById("paymentsList");
     const receiptPreview = document.getElementById("receiptPreview");
@@ -389,6 +507,60 @@
     let currentBusinessName = null;
     let currentAccessToken = null;
     let cachedPayments = [];
+    let selectedPaymentMethod = "mtn";
+
+    const METHOD_LABELS = {
+      mtn: "MTN MoMo",
+      moov: "Moov Money",
+      orange: "Orange Money",
+      card: "Carte bancaire"
+    };
+
+    document.querySelectorAll(".method-card").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".method-card").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        selectedPaymentMethod = btn.dataset.method || "mtn";
+        pinPromptBox.style.display = "none";
+
+        if (selectedPaymentMethod === "card") {
+          mobilePhoneFields.style.display = "none";
+          cardFormFields.style.display = "block";
+        } else {
+          mobilePhoneFields.style.display = "block";
+          cardFormFields.style.display = "none";
+        }
+      });
+    });
+
+    function openPinConfirmation(paymentUrl, methodKey, phoneValue = "") {
+      if (!paymentUrl) return;
+      const label = METHOD_LABELS[methodKey] || "Paiement";
+      pinPromptBox.style.display = "block";
+      if (methodKey === "card") {
+        pinPromptText.textContent = `Paiement par ${label} prêt`;
+        pinSubText.textContent = "Finalisez et validez votre transaction sur la page de paiement sécurisée.";
+      } else {
+        pinPromptText.textContent = `Saisie du code PIN ${label}${phoneValue ? ` (${phoneValue})` : ""}`;
+        pinSubText.textContent = "Ouvrez l'écran de paiement ci-dessous pour saisir votre code PIN et confirmer.";
+      }
+      pinOpenLink.href = paymentUrl;
+      window.open(paymentUrl, "_blank", "noopener");
+      pinPromptBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    document.getElementById("googleLoginBtn").addEventListener("click", async () => {
+      showAuthMessage("Redirection vers Google...");
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin
+        }
+      });
+      if (error) {
+        showAuthMessage("Connexion Google indisponible : " + error.message, true);
+      }
+    });
 
     const LEGAL_DOCS = {
       cgu: {
@@ -404,7 +576,7 @@
         content:
           "1. Données traitées : identifiants de compte, fiches clients, abonnements, historiques de paiements, dépenses, crédits et articles en stock.\n" +
           "2. Isolement des comptes : chaque compte est protégé par authentification et ses données sont rattachées à son identifiant utilisateur.\n" +
-          "3. Paiements : les règlements en ligne transitent par FedaPay ; Margeo ne stocke pas les codes PIN ou numéros de carte confidentiels.\n" +
+          "3. Paiements : les règlements en ligne transitent par des partenaires de paiement sécurisés ; Margeo ne stocke pas les codes PIN ou numéros de carte confidentiels.\n" +
           "4. Conservation : les données restent accessibles tant que le compte est actif, sauf demande de suppression par le titulaire."
       },
       mentions: {
@@ -412,7 +584,6 @@
         content:
           "Application : Margeo (Progressive Web App de gestion commerciale et financière).\n" +
           "Authentification & base de données : infrastructure cloud sécurisée avec chiffrement des communications HTTPS.\n" +
-          "Paiements électroniques : passerelle FedaPay.\n" +
           "Support : contactez l'administrateur Margeo via l'adresse de support officielle de votre organisation."
       }
     };
@@ -587,7 +758,7 @@
       if (session && session.user && !isRecoverySession) {
         currentUserId = session.user.id;
         currentUserEmail = session.user.email || "";
-        currentUserName = session.user.user_metadata?.full_name || "Gérant Margeo";
+        currentUserName = session.user.user_metadata?.full_name || session.user.user_metadata?.name || "Gérant Margeo";
         currentBusinessName = session.user.user_metadata?.business_name || "Entreprise Margeo";
         currentAccessToken = session.access_token || null;
         userEmailDisplay.textContent = currentUserEmail || currentUserId;
@@ -738,7 +909,7 @@
         if (s.premium_active) {
           planBadge.textContent = "Pack Premium Actif";
           planBadge.className = "badge active";
-          upgradePremiumBtn.textContent = "Renouveler / Gérer le Pack Premium";
+          upgradePremiumBtn.textContent = "Renouveler le Pack Premium";
         } else {
           planBadge.textContent = "Offre Gratuite";
           planBadge.className = "badge inactive";
@@ -1116,22 +1287,42 @@
         });
         const data = await res.json();
         if (!res.ok || !data.payment_url) {
-          showPremiumMessage(data.error || "Impossible de générer le lien Pack Premium.", true);
+          showPremiumMessage(data.error || "Impossible de générer le paiement.", true);
           return;
         }
         showPremiumMessage(`
-          <div>Lien Pack Premium généré :</div>
+          <div>Paiement prêt :</div>
           <a href="${escapeHtml(data.payment_url)}" target="_blank" rel="noopener"
              style="display:inline-block;margin-top:8px;padding:10px 14px;background:#22c55e;color:#052e16;font-weight:700;border-radius:8px;text-decoration:none;">
-            Régler mon Pack Premium sur FedaPay
+            Ouvrir l'écran de paiement et confirmer
           </a>
         `, false);
+        openPinConfirmation(data.payment_url, selectedPaymentMethod, payerPhoneInput.value.trim());
         loadPayments();
       } catch (err) {
         showPremiumMessage("Erreur réseau vers le serveur Margeo.", true);
       } finally {
         upgradePremiumBtn.disabled = false;
       }
+    });
+
+    proceedPaymentBtn.addEventListener("click", () => {
+      if (selectedPaymentMethod === "card") {
+        const num = document.getElementById("cardNumberInput").value.trim();
+        const exp = document.getElementById("cardExpiryInput").value.trim();
+        const cvc = document.getElementById("cardCvcInput").value.trim();
+        if (!num || !exp || !cvc) {
+          alert("Renseignez les informations de carte avant de continuer.");
+          return;
+        }
+      } else {
+        const phoneVal = payerPhoneInput.value.trim();
+        if (!phoneVal) {
+          alert("Saisissez votre numéro Mobile Money avant de continuer.");
+          return;
+        }
+      }
+      document.getElementById("subscriptionCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
 
     document.getElementById("clientForm").addEventListener("submit", async (e) => {
@@ -1182,7 +1373,7 @@
       }
 
       subSubmitBtn.disabled = true;
-      subSubmitBtn.textContent = "Génération du lien FedaPay...";
+      subSubmitBtn.textContent = "Préparation du paiement...";
 
       try {
         const headers = await getAuthHeaders(true);
@@ -1201,24 +1392,25 @@
 
         const data = await res.json();
         if (!res.ok || !data.payment_url) {
-          showSubscriptionMessage(data.error || "Erreur lors de la création du lien FedaPay.", true);
+          showSubscriptionMessage(data.error || "Erreur lors de la préparation du paiement.", true);
           return;
         }
 
         showSubscriptionMessage(`
-          <div>Lien FedaPay généré avec succès :</div>
+          <div>Paiement prêt (${escapeHtml(METHOD_LABELS[selectedPaymentMethod] || "Mobile / Carte")}) :</div>
           <a href="${escapeHtml(data.payment_url)}" target="_blank" rel="noopener"
              style="display:inline-block;margin-top:8px;padding:10px 14px;background:#22c55e;color:#052e16;font-weight:700;border-radius:8px;text-decoration:none;">
-            Ouvrir la page de paiement FedaPay
+            Ouvrir la page de paiement et confirmer
           </a>
         `, false);
 
+        openPinConfirmation(data.payment_url, selectedPaymentMethod, payerPhoneInput.value.trim());
         loadDashboardData();
       } catch (err) {
         showSubscriptionMessage("Erreur réseau vers le serveur Margeo.", true);
       } finally {
         subSubmitBtn.disabled = false;
-        subSubmitBtn.textContent = "Générer le lien de paiement FedaPay";
+        subSubmitBtn.textContent = "Passer au paiement";
       }
     });
 
