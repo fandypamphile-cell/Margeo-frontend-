@@ -50,6 +50,9 @@
     .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
     .tab-btn { margin-top: 0; background: #0f172a; color: #94a3b8; border: 1px solid #334155; }
     .tab-btn.active { background: #22c55e; color: #052e16; border-color: #22c55e; }
+    .legal-bar { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 8px; font-size: 12px; }
+    .legal-bar button { margin-top: 0; width: auto; padding: 4px 6px; background: none; color: #94a3b8; font-size: 12px; font-weight: 500; text-decoration: underline; }
+    .legal-text { font-size: 13px; line-height: 1.55; color: #cbd5e1; white-space: pre-line; }
   </style>
 </head>
 <body>
@@ -286,6 +289,21 @@
         <div id="paymentsList"><div class="sub">Chargement des paiements...</div></div>
       </div>
     </div>
+
+    <!-- PANNEAU DOCUMENTS LÉGAUX (CGU, CONFIDENTIALITÉ, MENTIONS) -->
+    <div id="legalCard" class="card" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 id="legalTitle" style="margin:0;">Informations légales</h2>
+        <button type="button" id="closeLegalBtn" class="sm secondary">Fermer</button>
+      </div>
+      <div id="legalBody" class="legal-text" style="margin-top:12px;"></div>
+    </div>
+
+    <div class="legal-bar">
+      <button type="button" onclick="openLegalDoc('cgu')">CGU</button>
+      <button type="button" onclick="openLegalDoc('privacy')">Confidentialité</button>
+      <button type="button" onclick="openLegalDoc('mentions')">Mentions légales</button>
+    </div>
   </div>
 
   <script>
@@ -327,12 +345,73 @@
     const subscriptionFeedback = document.getElementById("subscriptionFeedback");
     const subSubmitBtn = document.getElementById("subSubmitBtn");
 
+    const legalCard = document.getElementById("legalCard");
+    const legalTitle = document.getElementById("legalTitle");
+    const legalBody = document.getElementById("legalBody");
+
     let isSignupMode = false;
     let isForgotPasswordMode = false;
     let isRecoverySession = false;
     let currentUserId = null;
     let currentUserEmail = null;
     let currentUserName = null;
+    let currentAccessToken = null;
+
+    const LEGAL_DOCS = {
+      cgu: {
+        title: "Conditions Générales d'Utilisation (CGU)",
+        content:
+          "1. Objet : Margeo fournit aux professionnels un outil de suivi clients, abonnements, encaissements, dépenses, crédits et mini-stock.\n" +
+          "2. Offre gratuite et Pack Premium : l'offre gratuite permet de démarrer dans la limite fixée par l'application. Le Pack Premium débloque l'utilisation étendue après confirmation du paiement.\n" +
+          "3. Responsabilité du gérant : l'utilisateur reste responsable de l'exactitude des données saisies, des montants facturés et de ses obligations fiscales ou comptables.\n" +
+          "4. Disponibilité : l'accès au service s'effectue via Internet ; des maintenances ou délais de réveil serveur peuvent survenir."
+      },
+      privacy: {
+        title: "Politique de Confidentialité & Sécurité",
+        content:
+          "1. Données traitées : identifiants de compte, fiches clients, abonnements, historiques de paiements, dépenses, crédits et articles en stock.\n" +
+          "2. Isolement des comptes : chaque compte est protégé par authentification et ses données sont rattachées à son identifiant utilisateur.\n" +
+          "3. Paiements : les règlements en ligne transitent par FedaPay ; Margeo ne stocke pas les codes PIN ou numéros de carte confidentiels.\n" +
+          "4. Conservation : les données restent accessibles tant que le compte est actif, sauf demande de suppression par le titulaire."
+      },
+      mentions: {
+        title: "Mentions Légales — Margeo",
+        content:
+          "Application : Margeo (Progressive Web App de gestion commerciale et financière).\n" +
+          "Authentification & base de données : infrastructure cloud sécurisée avec chiffrement des communications HTTPS.\n" +
+          "Paiements électroniques : passerelle FedaPay.\n" +
+          "Support : contactez l'administrateur Margeo via l'adresse de support officielle de votre organisation."
+      }
+    };
+
+    function openLegalDoc(key) {
+      const doc = LEGAL_DOCS[key];
+      if (!doc) return;
+      legalTitle.textContent = doc.title;
+      legalBody.textContent = doc.content;
+      legalCard.style.display = "block";
+      legalCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    document.getElementById("closeLegalBtn").addEventListener("click", () => {
+      legalCard.style.display = "none";
+    });
+
+    async function getAuthHeaders(includeJson = true) {
+      const { data } = await supabaseClient.auth.getSession();
+      const token = data?.session?.access_token || currentAccessToken;
+      if (token) {
+        currentAccessToken = token;
+      }
+      const headers = {};
+      if (includeJson) {
+        headers["Content-Type"] = "application/json";
+      }
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      return headers;
+    }
 
     function escapeHtml(value) {
       return String(value ?? "")
@@ -476,6 +555,7 @@
         currentUserId = session.user.id;
         currentUserEmail = session.user.email || "";
         currentUserName = session.user.user_metadata?.full_name || "Gérant Margeo";
+        currentAccessToken = session.access_token || null;
         userEmailDisplay.textContent = currentUserEmail || currentUserId;
         authCard.style.display = "none";
         resetPasswordCard.style.display = "none";
@@ -485,6 +565,7 @@
         currentUserId = null;
         currentUserEmail = null;
         currentUserName = null;
+        currentAccessToken = null;
         userEmailDisplay.textContent = "";
         populateClientSelect([]);
         paymentsList.innerHTML = '<div class="sub">Connectez-vous pour voir les paiements.</div>';
@@ -599,7 +680,8 @@
     async function loadSummary() {
       if (!currentUserId) return;
       try {
-        const res = await fetch(`${API_URL}/api/summary/${encodeURIComponent(currentUserId)}`);
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/summary/${encodeURIComponent(currentUserId)}`, { headers });
         if (!res.ok) return;
         const s = await res.json();
         const cur = s.currency || "XOF";
@@ -632,7 +714,8 @@
       if (!currentUserId) return;
       clientsList.innerHTML = '<div class="sub">Chargement...</div>';
       try {
-        const res = await fetch(`${API_URL}/api/clients/${encodeURIComponent(currentUserId)}`);
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/clients/${encodeURIComponent(currentUserId)}`, { headers });
         const data = await res.json();
         if (!res.ok) {
           showMessage(data.error || "Erreur de chargement", true);
@@ -673,7 +756,8 @@
       if (!currentUserId) return;
       paymentsList.innerHTML = '<div class="sub">Chargement des paiements...</div>';
       try {
-        const res = await fetch(`${API_URL}/api/payments/${encodeURIComponent(currentUserId)}`);
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/payments/${encodeURIComponent(currentUserId)}`, { headers });
         const data = await res.json();
         if (!res.ok) {
           paymentsList.innerHTML = '<div class="sub">Impossible de charger l\'historique des paiements.</div>';
@@ -720,7 +804,8 @@
     async function loadExpenses() {
       if (!currentUserId) return;
       try {
-        const res = await fetch(`${API_URL}/api/expenses/${encodeURIComponent(currentUserId)}`);
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/expenses/${encodeURIComponent(currentUserId)}`, { headers });
         const data = await res.json();
         if (!res.ok || !Array.isArray(data) || data.length === 0) {
           expensesList.innerHTML = '<div class="sub" style="margin-top:10px;">Aucune dépense enregistrée.</div>';
@@ -745,7 +830,8 @@
     async function loadCredits() {
       if (!currentUserId) return;
       try {
-        const res = await fetch(`${API_URL}/api/credits/${encodeURIComponent(currentUserId)}`);
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/credits/${encodeURIComponent(currentUserId)}`, { headers });
         const data = await res.json();
         if (!res.ok || !Array.isArray(data) || data.length === 0) {
           creditsList.innerHTML = '<div class="sub" style="margin-top:10px;">Aucun crédit client enregistré.</div>';
@@ -785,9 +871,10 @@
     async function settleCredit(creditId) {
       if (!currentUserId) return;
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/credits/${creditId}/settle`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ user_id: currentUserId })
         });
         if (res.ok) {
@@ -801,7 +888,8 @@
     async function loadProducts() {
       if (!currentUserId) return;
       try {
-        const res = await fetch(`${API_URL}/api/products/${encodeURIComponent(currentUserId)}`);
+        const headers = await getAuthHeaders(false);
+        const res = await fetch(`${API_URL}/api/products/${encodeURIComponent(currentUserId)}`, { headers });
         const data = await res.json();
         if (!res.ok || !Array.isArray(data) || data.length === 0) {
           productsList.innerHTML = '<div class="sub" style="margin-top:10px;">Aucun produit en stock.</div>';
@@ -833,9 +921,10 @@
     async function adjustProduct(productId, delta) {
       if (!currentUserId) return;
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/products/${productId}/adjust`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ user_id: currentUserId, delta })
         });
         if (res.ok) {
@@ -863,9 +952,10 @@
       if (!currentUserId) return;
       upgradePremiumBtn.disabled = true;
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/premium/checkout`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
             user_id: currentUserId,
             email: currentUserEmail,
@@ -905,9 +995,10 @@
       const email = document.getElementById("emailInput").value.trim();
 
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/clients`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ user_id: currentUserId, name, phone, email })
         });
         const data = await res.json();
@@ -944,9 +1035,10 @@
       subSubmitBtn.textContent = "Génération du lien FedaPay...";
 
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/subscriptions/checkout`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
             user_id: currentUserId,
             client_id,
@@ -988,9 +1080,10 @@
       const amount = Number(document.getElementById("expAmount").value);
 
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/expenses`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ user_id: currentUserId, label, category, amount, currency: "XOF" })
         });
         if (res.ok) {
@@ -1012,9 +1105,10 @@
       const paid_amount = Number(document.getElementById("credPaid").value || 0);
 
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/credits`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
             user_id: currentUserId,
             client_name,
@@ -1043,9 +1137,10 @@
       const low_stock_threshold = parseInt(document.getElementById("prodThreshold").value || "5", 10);
 
       try {
+        const headers = await getAuthHeaders(true);
         const res = await fetch(`${API_URL}/api/products`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
             user_id: currentUserId,
             name,
