@@ -1534,7 +1534,26 @@
         isRecoverySession = true;
       }
       updateSessionUI(session);
-    });   
+    });
+    let premiumMethod = "wave";
+
+document.getElementById("openPremiumPayBtn")?.addEventListener("click", () => {
+  const box = document.getElementById("premiumPaymentBox");
+  if (box) box.style.display = "block";
+});
+
+document.querySelectorAll("#premiumPayGrid .pay-option").forEach((opt) => {
+  opt.addEventListener("click", () => {
+    document.querySelectorAll("#premiumPayGrid .pay-option").forEach((o) => o.classList.remove("selected"));
+    opt.classList.add("selected");
+    premiumMethod = opt.dataset.method;
+    const isVisa = premiumMethod === "visa";
+    const visaBox = document.getElementById("premVisaInput");
+    const mobileBox = document.getElementById("premMobileInput");
+    if (visaBox) visaBox.style.display = isVisa ? "block" : "none";
+    if (mobileBox) mobileBox.style.display = isVisa ? "none" : "block";
+  });
+});
   </script>
 </body>
 </html>
