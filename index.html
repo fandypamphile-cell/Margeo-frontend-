@@ -1534,7 +1534,11 @@
         isRecoverySession = true;
       }
       updateSessionUI(session);
-    });let premiumMethod = "wave";
+    });
+  </script>
+</body>
+</html>
+let premiumMethod = "wave";
 
 document.getElementById("openPremiumPayBtn")?.addEventListener("click", () => {
   const box = document.getElementById("premiumPaymentBox");
@@ -1553,6 +1557,3 @@ document.querySelectorAll("#premiumPayGrid .pay-option").forEach((opt) => {
     if (mobileBox) mobileBox.style.display = isVisa ? "none" : "block";
   });
 });
-  </script>
-</body>
-</html>
