@@ -1050,8 +1050,7 @@
         window.location.href = data.payment_url; // pas de popup bloquée sur mobile
       } catch (err) { toast(err.message, true); btn.disabled = false; }
     });
-
-    /* ---------- Formulaires ---------- */
+  /* ---------- Formulaires ---------- */
     async function submitForm(formId, path, body, onDone, okMsg) {
       const form = $(formId);
       const btn = form.querySelector('button[type="submit"]');
@@ -1228,7 +1227,114 @@
       if (event === "PASSWORD_RECOVERY") isRecoverySession = true;
       if (!session && !navigator.onLine && currentUser) return; // ne pas déconnecter hors-ligne
       updateSessionUI(session);
-    });
+    });/* ===== AJOUT : modifier / supprimer dépenses et stock =====
+   À coller dans index.html, juste AVANT la dernière balise </script> (tout en bas du fichier). */
+
+var expensesCache = [], productsCache = [];
+
+// Remplace l'ancienne fonction : ajoute les boutons Modifier / Supprimer
+async function loadExpenses() {
+  try {
+    const data = await apiJson("/api/expenses");
+    expensesCache = data;
+    $("expensesList").innerHTML = data.length === 0
+      ? '<div class="sub" style="margin-top:10px;">Aucune dépense enregistrée.</div>'
+      : data.map((x) => `<div class="item-row">
+          <div class="item-header"><strong>${escapeHtml(x.label)}</strong><span class="badge inactive">${escapeHtml(x.category)}</span></div>
+          <div class="client-meta">Montant : <strong>${formatAmount(x.amount, x.currency)}</strong> • ${escapeHtml(formatDateFr(x.expense_date) || "")}</div>
+          ${x._pending ? "" : `<div class="item-actions">
+            <button type="button" class="sm secondary" data-exp-edit="${Number(x.id)}">Modifier</button>
+            <button type="button" class="sm danger" data-exp-del="${Number(x.id)}">Supprimer</button>
+          </div>`}
+        </div>`).join("");
+  } catch (err) { $("expensesList").innerHTML = `<div class="sub">${escapeHtml(err.message)}</div>`; }
+}
+
+// Remplace l'ancienne fonction : ajoute Modifier / Corriger stock / Supprimer
+async function loadProducts() {
+  try {
+    const data = await apiJson("/api/products");
+    productsCache = data;
+    if (data.length === 0) { $("productsList").innerHTML = '<div class="sub" style="margin-top:10px;">Aucun produit en stock.</div>'; return; }
+    $("productsList").innerHTML = data.map((p) => {
+      const isLow = Number(p.stock_quantity) <= Number(p.low_stock_threshold ?? 5);
+      const unitMargin = Number(p.price) - Number(p.cost_price || 0);
+      return `<div class="item-row">
+        <div class="item-header"><strong>${escapeHtml(p.name)}</strong>
+          <span class="badge ${isLow ? "pending" : "active"}">${isLow ? "Stock faible" : "En stock"} (${Number(p.stock_quantity)})</span></div>
+        <div class="client-meta">Vente : <strong>${formatAmount(p.price, p.currency)}</strong> • Achat : ${formatAmount(p.cost_price, p.currency)} • Marge unitaire : <strong>${formatAmount(unitMargin, p.currency)}</strong></div>
+        <div class="item-actions">
+          <button type="button" class="sm" data-sell="${Number(p.id)}">-1 Vente (Encaisser)</button>
+          <button type="button" class="sm secondary" data-restock="${Number(p.id)}">+1 Entrée stock</button>
+        </div>
+        <div class="item-actions">
+          <button type="button" class="sm secondary" data-prod-edit="${Number(p.id)}">Modifier</button>
+          <button type="button" class="sm secondary" data-prod-qty="${Number(p.id)}">Corriger le stock</button>
+          <button type="button" class="sm danger" data-prod-del="${Number(p.id)}">Supprimer</button>
+        </div></div>`;
+    }).join("");
+  } catch (err) { $("productsList").innerHTML = `<div class="sub">${escapeHtml(err.message)}</div>`; }
+}
+
+$("expensesList").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-exp-edit]");
+  const del = e.target.closest("[data-exp-del]");
+  if (!ed && !del) return;
+  const btn = ed || del;
+  const id = Number(btn.dataset.expEdit || btn.dataset.expDel);
+  const x = expensesCache.find((v) => Number(v.id) === id);
+  if (!x) return;
+  try {
+    if (del) {
+      if (!confirm("Supprimer cette dépense ? Elle sera retirée de votre marge et de vos exports.")) return;
+      btn.disabled = true;
+      await api(`/api/expenses/${id}`, { method: "DELETE" });
+    } else {
+      const label = window.prompt("Libellé :", x.label);
+      if (label === null) return;
+      const amount = window.prompt("Montant (XOF) :", x.amount);
+      if (amount === null) return;
+      btn.disabled = true;
+      await api(`/api/expenses/${id}`, { method: "PUT", body: { label: label.trim(), amount: Number(amount), category: x.category } });
+    }
+    await Promise.all([loadExpenses(), loadSummary()]);
+    toast("Dépense mise à jour.");
+  } catch (err) { toast(err.message, true); btn.disabled = false; }
+});
+
+$("productsList").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-prod-edit]");
+  const qty = e.target.closest("[data-prod-qty]");
+  const del = e.target.closest("[data-prod-del]");
+  if (!ed && !qty && !del) return;
+  const btn = ed || qty || del;
+  const id = Number(btn.dataset.prodEdit || btn.dataset.prodQty || btn.dataset.prodDel);
+  const p = productsCache.find((v) => Number(v.id) === id);
+  if (!p) return;
+  try {
+    if (del) {
+      if (!confirm(`Supprimer « ${p.name} » du stock ? Les ventes déjà enregistrées ne sont pas modifiées.`)) return;
+      btn.disabled = true;
+      await api(`/api/products/${id}`, { method: "DELETE" });
+    } else if (qty) {
+      const q = window.prompt(`Quantité réelle en stock pour « ${p.name} » :`, p.stock_quantity);
+      if (q === null) return;
+      btn.disabled = true;
+      await api(`/api/products/${id}`, { method: "PUT", body: { stock_quantity: parseInt(q, 10) } });
+    } else {
+      const name = window.prompt("Nom du produit :", p.name);
+      if (name === null) return;
+      const price = window.prompt("Prix de vente unitaire (XOF) :", p.price);
+      if (price === null) return;
+      const cost = window.prompt("Prix d'achat unitaire (XOF) :", p.cost_price);
+      if (cost === null) return;
+      btn.disabled = true;
+      await api(`/api/products/${id}`, { method: "PUT", body: { name: name.trim(), price: Number(price), cost_price: Number(cost) } });
+    }
+    await Promise.all([loadProducts(), loadSummary()]);
+    toast("Stock mis à jour.");
+  } catch (err) { toast(err.message, true); btn.disabled = false; }
+});
   </script>
 </body>
 </html>
