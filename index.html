@@ -1227,30 +1227,13 @@
       if (event === "PASSWORD_RECOVERY") isRecoverySession = true;
       if (!session && !navigator.onLine && currentUser) return; // ne pas déconnecter hors-ligne
       updateSessionUI(session);
-    });/* ===== AJOUT : modifier / supprimer dépenses et stock =====
+    });
+  /* ===== AJOUT : modifier / supprimer dépenses et stock =====
    À coller dans index.html, juste AVANT la dernière balise </script> (tout en bas du fichier). */
 
 var expensesCache = [], productsCache = [];
 
-// Remplace l'ancienne fonction : ajoute les boutons Modifier / Supprimer
-async function loadExpenses() {
-  try {
-    const data = await apiJson("/api/expenses");
-    expensesCache = data;
-    $("expensesList").innerHTML = data.length === 0
-      ? '<div class="sub" style="margin-top:10px;">Aucune dépense enregistrée.</div>'
-      : data.map((x) => `<div class="item-row">
-          <div class="item-header"><strong>${escapeHtml(x.label)}</strong><span class="badge inactive">${escapeHtml(x.category)}</span></div>
-          <div class="client-meta">Montant : <strong>${formatAmount(x.amount, x.currency)}</strong> • ${escapeHtml(formatDateFr(x.expense_date) || "")}</div>
-          ${x._pending ? "" : `<div class="item-actions">
-            <button type="button" class="sm secondary" data-exp-edit="${Number(x.id)}">Modifier</button>
-            <button type="button" class="sm danger" data-exp-del="${Number(x.id)}">Supprimer</button>
-          </div>`}
-        </div>`).join("");
-  } catch (err) { $("expensesList").innerHTML = `<div class="sub">${escapeHtml(err.message)}</div>`; }
-}
-
-// Remplace l'ancienne fonction : ajoute Modifier / Corriger stock / Supprimer
+// Remplace l'ancienne fonction : ajoute les boutons Modifier / Supprimer   
 async function loadProducts() {
   try {
     const data = await apiJson("/api/products");
