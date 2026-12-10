@@ -239,3 +239,47 @@ function renderHome() {
   }, { once: true }));
 }
 renderHome();
+
+/* ---------- Images dans chaque sous-menu ----------
+   Une bannière photo en haut de chaque page de fonction. Elle utilise les images de HOME_PHOTOS ci-dessus :
+   une fonction sans photo n'affiche pas de bannière (aucune fausse illustration chiffrée dans les vraies pages). */
+var SECTION_IMAGES = {
+  dashboard: "dashboard",
+  clients: "clients",
+  subscriptions: "clients",
+  stock: "stock",
+  expenses: "expenses",
+  credits: "credits",
+  payments: "payments",
+  exports: "exports",
+  account: "premium",
+};
+
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".view-banner{border-radius:14px;overflow:hidden;margin-bottom:14px;background:#0f172a;border:1px solid #334155;line-height:0}" +
+    ".view-banner img{width:100%;height:150px;object-fit:cover;display:block}";
+  document.head.appendChild(st);
+})();
+
+function renderSectionBanners() {
+  Object.keys(SECTION_IMAGES).forEach((view) => {
+    const sec = $(`view-${view}`);
+    if (!sec) return;
+    const old = sec.querySelector(":scope > .view-banner");
+    if (old) old.remove();
+    const photo = HOME_PHOTOS[SECTION_IMAGES[view]];
+    if (!photo) return;
+    const box = document.createElement("div");
+    box.className = "view-banner";
+    const img = document.createElement("img");
+    img.src = photo;
+    img.alt = "";
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.addEventListener("error", () => box.remove(), { once: true }); // image introuvable : on retire la bannière
+    box.appendChild(img);
+    sec.insertBefore(box, sec.firstChild);
+  });
+}
+renderSectionBanners();
