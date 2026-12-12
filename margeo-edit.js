@@ -365,3 +365,198 @@ function guardRender(id, render) {
 }
 guardRender("expensesList", loadExpenses);
 guardRender("productsList", loadProducts);
+
+/* ---------- Suppression du compte (exigée par Google Play) ---------- */
+(function () {
+  const logout = $("logoutBtn");
+  const wrap = document.createElement("div");
+  wrap.innerHTML = '<button type="button" id="deleteAccountBtn" class="danger">Supprimer mon compte et mes données</button>' +
+    '<div class="sub" style="margin:8px 0 0;font-size:12px;">Suppression définitive. <a href="confidentialite.html#suppression" target="_blank" rel="noopener" style="color:#93c5fd;">En savoir plus</a></div>';
+  logout.parentNode.insertBefore(wrap, logout);
+  $("deleteAccountBtn").addEventListener("click", async () => {
+    const v = await mgDialog({
+      title: "Supprimer mon compte",
+      message: "Tous vos clients, crédits, stocks, dépenses et encaissements seront effacés définitivement. Cette action est irréversible. Tapez SUPPRIMER pour confirmer.",
+      fields: [{ label: "Confirmation", value: "" }], okText: "Supprimer définitivement", danger: true,
+    });
+    if (!v) return;
+    if (v[0].trim().toUpperCase() !== "SUPPRIMER") return toast("Confirmation incorrecte : tapez SUPPRIMER.", true);
+    try {
+      await api("/api/account", { method: "DELETE", body: { confirm: "SUPPRIMER" } });
+      await supabaseClient.auth.signOut().catch(() => {});
+      Object.keys(localStorage).filter((k) => k.startsWith("mg:")).forEach((k) => localStorage.removeItem(k));
+      updateSessionUI(null);
+      go("home");
+      renderOfflineBar();
+      toast("Votre compte et vos données ont été supprimés.");
+    } catch (err) { toast(err.message, true); }
+  });
+})();
+
+/* ---------- Dossier annuel : bilan pour banques, micro-finance et appels d'offres ---------- */
+(function () {
+  VIEWS.push("annual");
+  const item = document.createElement("button");
+  item.type = "button"; item.className = "drawer-item"; item.dataset.go = "annual";
+  item.innerHTML = '<span class="ico">&#128209;</span>Dossier annuel (bilan)';
+  document.querySelector('.drawer-item[data-go="exports"]').after(item);
+
+  const st = document.createElement("style");
+  st.textContent = ".paper{background:#fff;color:#0f172a;border-radius:12px;padding:16px;margin-top:12px}" +
+    ".paper h3{margin:14px 0 4px;font-size:14px}.paper h1{font-size:18px;margin:6px 0}.paper p{font-size:12px;margin:3px 0}" +
+    ".paper table{width:100%;border-collapse:collapse;font-size:12px;margin:4px 0 8px}" +
+    ".paper th,.paper td{border:1px solid #cbd5e1;padding:5px 6px;text-align:right;white-space:nowrap;color:#0f172a}" +
+    ".paper th{background:#f1f5f9}.paper th:first-child,.paper td:first-child{text-align:left}.paper .tot td{font-weight:800;background:#f8fafc}" +
+    ".paper .sign{display:flex;gap:12px;margin-top:18px}.paper .sign div{flex:1;border:1px solid #94a3b8;height:80px;padding:6px;font-size:11px}" +
+    "@media print{body.print-annual #annualDoc,body.print-annual #annualDoc *{visibility:visible!important}" +
+    "body.print-annual #annualDoc{position:absolute;left:0;top:0;width:100%;margin:0;border-radius:0}}";
+  document.head.appendChild(st);
+
+  const sec = document.createElement("section");
+  sec.className = "view"; sec.id = "view-annual";
+  sec.innerHTML = `<div class="card"><h2>Profil de l'entreprise</h2><div class="sub">Ces informations figurent en tête du dossier annuel.</div>
+    <label for="anName">Raison sociale / nom commercial</label><input id="anName" maxlength="160" />
+    <label for="anRccm">N° RCCM</label><input id="anRccm" maxlength="60" />
+    <label for="anTax">N° fiscal (IFU / NIF)</label><input id="anTax" maxlength="60" />
+    <label for="anAddr">Adresse</label><input id="anAddr" maxlength="200" />
+    <label for="anPhone">Téléphone</label><input id="anPhone" maxlength="40" />
+    <label for="anMail">E-mail</label><input id="anMail" type="email" maxlength="160" />
+    <label for="anLogo">Logo (image)</label><input id="anLogo" type="file" accept="image/*" />
+    <img id="anLogoPrev" alt="" style="display:none;max-height:60px;margin-top:8px;background:#fff;border-radius:6px;" />
+    <button type="button" id="anSave" class="secondary">Enregistrer le profil</button></div>
+    <div class="card"><h2>Dossier annuel</h2>
+    <div class="sub">Recettes, coûts, dépenses et marge réelle de l'exercice, mois par mois et produit par produit. Nécessite une connexion Internet.</div>
+    <label for="anYear">Exercice</label><select id="anYear"></select>
+    <button type="button" id="anShow">Afficher le dossier</button>
+    <div class="export-grid"><button type="button" id="anPrint" class="secondary">Imprimer / PDF</button><button type="button" id="anCsv" class="secondary">Excel (CSV)</button></div>
+    <button type="button" id="anClose" class="danger">Clôturer l'exercice</button>
+    <div id="annualDoc"></div></div>`;
+  $("view-exports").after(sec);
+
+  const thisYear = new Date().getFullYear();
+  for (let y = thisYear; y >= thisYear - 3; y--) $("anYear").add(new Option(String(y), String(y)));
+
+  const fmt = (n) => Number(n || 0).toLocaleString("fr-FR");
+  const MONTHS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+  let report = null, logoData;
+
+  async function loadProfile() {
+    try {
+      const p = await apiJson("/api/company");
+      $("anName").value = p.legal_name || ""; $("anRccm").value = p.rccm || ""; $("anTax").value = p.tax_id || "";
+      $("anAddr").value = p.address || ""; $("anPhone").value = p.phone || ""; $("anMail").value = p.email || "";
+      if (p.logo) { $("anLogoPrev").src = p.logo; $("anLogoPrev").style.display = "block"; }
+    } catch {}
+  }
+  $("anLogo").addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 240 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      logoData = c.toDataURL("image/jpeg", 0.8);
+      $("anLogoPrev").src = logoData; $("anLogoPrev").style.display = "block";
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => toast("Image illisible.", true);
+    img.src = url;
+  });
+  $("anSave").addEventListener("click", async () => {
+    try {
+      await api("/api/company", { method: "PUT", body: { legal_name: $("anName").value, rccm: $("anRccm").value, tax_id: $("anTax").value,
+        address: $("anAddr").value, phone: $("anPhone").value, email: $("anMail").value, ...(logoData !== undefined ? { logo: logoData } : {}) } });
+      toast("Profil enregistré.");
+    } catch (err) { toast(err.message, true); }
+  });
+
+  function render(r) {
+    report = r;
+    const p = r.profile || {}, t = r.totals, k = r.revenue_by_kind;
+    const row = (label, v, cls = "") => `<tr class="${cls}"><td>${escapeHtml(label)}</td><td>${fmt(v)}</td></tr>`;
+    const cats = Object.entries(r.expense_by_category).map(([c, v]) => row(c, v)).join("");
+    const closed = r.closure ? `Exercice clôturé le ${escapeHtml(formatDateFr(r.closure.closed_at) || "")} • Référence : <strong>${escapeHtml(r.closure.reference)}</strong>`
+      : "Exercice non clôturé : document provisoire.";
+    $("annualDoc").className = "paper";
+    $("annualDoc").innerHTML = `
+      ${p.logo ? `<img src="${escapeHtml(p.logo)}" alt="" style="max-height:60px;float:right;" />` : ""}
+      <h1>${escapeHtml(p.legal_name || "Nom de l'entreprise à renseigner")}</h1>
+      <p>${[p.rccm && "RCCM : " + escapeHtml(p.rccm), p.tax_id && "N° fiscal : " + escapeHtml(p.tax_id)].filter(Boolean).join(" • ")}</p>
+      <p>${[p.address, p.phone, p.email].filter(Boolean).map(escapeHtml).join(" • ")}</p>
+      <h1 style="margin-top:14px;">État récapitulatif d'activité, exercice ${Number(r.year)}</h1>
+      <p>${closed} • Édité le ${escapeHtml(formatDateFr(r.generated_at) || "")} • Monnaie : ${escapeHtml(r.currency)}</p>
+      <h3>1. Synthèse de l'exercice</h3>
+      <table><tbody>${row("Ventes de produits", k.sale)}${row("Abonnements clients", k.subscription)}${row("Acomptes et règlements de crédits", k.credit)}${k.other ? row("Autres recettes", k.other) : ""}
+        ${row("TOTAL DES RECETTES", t.revenue, "tot")}${row("Coût d'achat des produits vendus", t.cost)}${cats}${row("Total des dépenses d'exploitation", t.expenses)}
+        ${row("MARGE RÉELLE (résultat de gestion)", t.margin, "tot")}</tbody></table>
+      <p>Pour information : achats de stock de l'exercice ${fmt(r.supplies_info)} (non déduits ici, leur coût passe par le coût d'achat des produits vendus).</p>
+      <p>Situation à la date d'édition : crédits clients restant à encaisser ${fmt(r.as_of.unpaid_credits)} • valeur du stock au prix d'achat ${fmt(r.as_of.stock_value)}.</p>
+      <h3>2. Comparatif des exercices</h3>
+      <div class="table-wrap"><table><thead><tr><th>Exercice</th><th>Recettes</th><th>Coût des ventes</th><th>Dépenses</th><th>Marge réelle</th></tr></thead><tbody>
+        ${r.comparison.map((c) => `<tr><td>${Number(c.year)}</td><td>${fmt(c.revenue)}</td><td>${fmt(c.cost)}</td><td>${fmt(c.expenses)}</td><td>${fmt(c.margin)}</td></tr>`).join("")}</tbody></table></div>
+      <h3>3. Détail mensuel</h3>
+      <div class="table-wrap"><table><thead><tr><th>Mois</th><th>Recettes</th><th>Coût des ventes</th><th>Dépenses</th><th>Marge</th></tr></thead><tbody>
+        ${r.months.map((m) => `<tr><td>${MONTHS[m.month - 1]}</td><td>${fmt(m.revenue)}</td><td>${fmt(m.cost)}</td><td>${fmt(m.expenses)}</td><td>${fmt(m.margin)}</td></tr>`).join("")}
+        <tr class="tot"><td>Total</td><td>${fmt(t.revenue)}</td><td>${fmt(t.cost)}</td><td>${fmt(t.expenses)}</td><td>${fmt(t.margin)}</td></tr></tbody></table></div>
+      <h3>4. Détail par produit</h3>
+      <div class="table-wrap"><table><thead><tr><th>Produit</th><th>Stock initial</th><th>Entrées</th><th>Vendus</th><th>Ventes</th><th>Coût</th><th>Marge</th><th>Stock final</th></tr></thead><tbody>
+        ${r.products.length ? r.products.map((x) => `<tr><td>${escapeHtml(x.name)}</td><td>${fmt(x.stock_start)}</td><td>${fmt(x.entries)}</td><td>${fmt(x.sold_qty)}</td><td>${fmt(x.sales_amount)}</td><td>${fmt(x.sales_cost)}</td><td>${fmt(x.margin)}</td><td>${fmt(x.stock_end)}</td></tr>`).join("") : '<tr><td colspan="8">Aucun produit.</td></tr>'}</tbody></table></div>
+      <p>Le détail par produit ne couvre que les mouvements de stock enregistrés dans Margeo. Les ventes à crédit par produit ne sont pas encore détaillées.</p>
+      <p><em>Ce document est un état de gestion établi à partir des données saisies par le gérant dans Margeo. Il n'est pas certifié par un expert-comptable.</em></p>
+      <div class="sign"><div>Signature du gérant</div><div>Cachet de l'entreprise</div></div>`;
+    $("anClose").disabled = Boolean(r.closure);
+    $("anClose").textContent = r.closure ? "Exercice clôturé" : "Clôturer l'exercice";
+  }
+
+  async function showReport() {
+    try { render(await apiJson(`/api/report/annual?year=${encodeURIComponent($("anYear").value)}`)); }
+    catch (err) { toast(err.message, true); }
+  }
+  $("anShow").addEventListener("click", showReport);
+  $("anYear").addEventListener("change", showReport);
+
+  $("anPrint").addEventListener("click", () => {
+    if (!report) return toast("Affichez d'abord le dossier.", true);
+    document.body.classList.add("print-annual");
+    window.addEventListener("afterprint", () => document.body.classList.remove("print-annual"), { once: true });
+    window.print();
+  });
+
+  $("anCsv").addEventListener("click", () => {
+    if (!report) return toast("Affichez d'abord le dossier.", true);
+    const r = report, p = r.profile || {}, t = r.totals;
+    const cell = (v) => typeof v === "number" ? String(v) : `"${String(v ?? "").replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`;
+    const rows = [
+      [p.legal_name || "", `Exercice ${r.year}`, r.closure ? `Référence ${r.closure.reference}` : "Non clôturé"],
+      [`RCCM ${p.rccm || ""}`, `N° fiscal ${p.tax_id || ""}`], [],
+      ["SYNTHÈSE"], ["Ventes de produits", r.revenue_by_kind.sale], ["Abonnements clients", r.revenue_by_kind.subscription],
+      ["Acomptes et règlements de crédits", r.revenue_by_kind.credit], ["Total des recettes", t.revenue], ["Coût d'achat des produits vendus", t.cost],
+      ...Object.entries(r.expense_by_category).map(([c, v]) => [c, v]), ["Total des dépenses d'exploitation", t.expenses], ["Marge réelle", t.margin], [],
+      ["COMPARATIF"], ["Exercice", "Recettes", "Coût des ventes", "Dépenses", "Marge"], ...r.comparison.map((c) => [String(c.year), c.revenue, c.cost, c.expenses, c.margin]), [],
+      ["DÉTAIL MENSUEL"], ["Mois", "Recettes", "Coût des ventes", "Dépenses", "Marge"], ...r.months.map((m) => [MONTHS[m.month - 1], m.revenue, m.cost, m.expenses, m.margin]), [],
+      ["DÉTAIL PAR PRODUIT"], ["Produit", "Stock initial", "Entrées", "Vendus", "Ventes", "Coût", "Marge", "Stock final"],
+      ...r.products.map((x) => [x.name, x.stock_start, x.entries, x.sold_qty, x.sales_amount, x.sales_cost, x.margin, x.stock_end]), [],
+      ["État de gestion établi à partir des données saisies par le gérant dans Margeo, non certifié par un expert-comptable."],
+    ];
+    const csv = "\uFEFF" + rows.map((x) => x.map(cell).join(";")).join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = `margeo-dossier-annuel-${r.year}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+  });
+
+  $("anClose").addEventListener("click", async () => {
+    const y = Number($("anYear").value);
+    if (!(await mgConfirm(`Clôturer l'exercice ${y} ? Le dossier est figé avec les chiffres d'aujourd'hui et un numéro de référence. Il ne pourra plus être modifié ni rouvert.`, "Clôturer"))) return;
+    try { await api("/api/report/close", { method: "POST", body: { year: y } }); toast("Exercice clôturé."); await showReport(); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  const baseGo = go;
+  go = function (view, fromHistory) {
+    baseGo(view, fromHistory);
+    if (view === "annual" && currentUser) { loadProfile(); showReport(); }
+  };
+})();
