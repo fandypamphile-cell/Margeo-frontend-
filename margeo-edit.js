@@ -2,7 +2,7 @@
    fenêtres de saisie internes (sans le nom du site) et images. Chargé après le script principal de index.html. */
 
 var expensesCache = [], productsCache = [], movementsCache = {}, openHistory = null;
-var MV_LABELS = { in: "Entrée", sale: "Vente", out: "Sortie", adjust: "Correction" };
+var MV_LABELS = { in: "Entrée", sale: "Vente", out: "Sortie", adjust: "Correction", credit: "Vente à crédit" };
 var V2 = '<span data-edit-v2 hidden></span>'; // marqueur : permet de détecter l'ancien affichage
 
 /* ---------- Fenêtres de saisie et de confirmation internes à Margeo ---------- */
@@ -115,6 +115,7 @@ async function loadProducts() {
   try {
     const data = await apiJson("/api/products");
     productsCache = data;
+    fillCredProducts();
     if (data.length === 0) { $("productsList").innerHTML = V2 + '<div class="sub" style="margin-top:10px;">Aucun produit en stock.</div>'; return; }
     $("productsList").innerHTML = V2 + data.map((p) => {
       const isLow = Number(p.stock_quantity) <= Number(p.low_stock_threshold ?? 5);
@@ -187,7 +188,7 @@ async function showMovements(id) {
           const q = Number(m.quantity);
           const qtxt = m.kind === "adjust" ? `${q > 0 ? "+" : ""}${q}` : `×${q}`;
           const amt = m.kind === "adjust" || m.kind === "out" ? "" : ` • ${formatAmount(m.amount)}`;
-          const actions = m.kind === "adjust" ? "" : `<div class="item-actions">
+          const actions = m.kind === "adjust" || m.kind === "credit" ? "" : `<div class="item-actions">
             <button type="button" class="sm secondary" data-mv-edit="${Number(m.id)}" data-pid="${Number(id)}">Modifier</button>
             <button type="button" class="sm danger" data-mv-del="${Number(m.id)}" data-pid="${Number(id)}">Annuler</button></div>`;
           return `<div style="padding:6px 0;border-bottom:1px dashed #334155;">
@@ -501,9 +502,9 @@ guardRender("productsList", loadProducts);
         ${r.months.map((m) => `<tr><td>${MONTHS[m.month - 1]}</td><td>${fmt(m.revenue)}</td><td>${fmt(m.cost)}</td><td>${fmt(m.expenses)}</td><td>${fmt(m.margin)}</td></tr>`).join("")}
         <tr class="tot"><td>Total</td><td>${fmt(t.revenue)}</td><td>${fmt(t.cost)}</td><td>${fmt(t.expenses)}</td><td>${fmt(t.margin)}</td></tr></tbody></table></div>
       <h3>4. Détail par produit</h3>
-      <div class="table-wrap"><table><thead><tr><th>Produit</th><th>Stock initial</th><th>Entrées</th><th>Vendus</th><th>Ventes</th><th>Coût</th><th>Marge</th><th>Stock final</th></tr></thead><tbody>
-        ${r.products.length ? r.products.map((x) => `<tr><td>${escapeHtml(x.name)}</td><td>${fmt(x.stock_start)}</td><td>${fmt(x.entries)}</td><td>${fmt(x.sold_qty)}</td><td>${fmt(x.sales_amount)}</td><td>${fmt(x.sales_cost)}</td><td>${fmt(x.margin)}</td><td>${fmt(x.stock_end)}</td></tr>`).join("") : '<tr><td colspan="8">Aucun produit.</td></tr>'}</tbody></table></div>
-      <p>Le détail par produit ne couvre que les mouvements de stock enregistrés dans Margeo. Les ventes à crédit par produit ne sont pas encore détaillées.</p>
+      <div class="table-wrap"><table><thead><tr><th>Produit</th><th>Stock initial</th><th>Entrées</th><th>Vendus comptant</th><th>Vendus à crédit</th><th>Ventes comptant</th><th>Ventes à crédit</th><th>Coût</th><th>Marge</th><th>Stock final</th></tr></thead><tbody>
+        ${r.products.length ? r.products.map((x) => `<tr><td>${escapeHtml(x.name)}</td><td>${fmt(x.stock_start)}</td><td>${fmt(x.entries)}</td><td>${fmt(x.sold_qty)}</td><td>${fmt(x.credit_qty)}</td><td>${fmt(x.sales_amount)}</td><td>${fmt(x.credit_amount)}</td><td>${fmt((Number(x.sales_cost) || 0) + (Number(x.credit_cost) || 0))}</td><td>${fmt(x.margin)}</td><td>${fmt(x.stock_end)}</td></tr>`).join("") : '<tr><td colspan="10">Aucun produit.</td></tr>'}</tbody></table></div>
+      <p>Le détail par produit ne couvre que les mouvements de stock enregistrés dans Margeo. La marge par produit inclut les ventes à crédit, même non encore encaissées ; la marge réelle globale ne compte que les sommes encaissées.</p>
       <p><em>Ce document est un état de gestion établi à partir des données saisies par le gérant dans Margeo. Il n'est pas certifié par un expert-comptable.</em></p>
       <div class="sign"><div>Signature du gérant</div><div>Cachet de l'entreprise</div></div>`;
     $("anClose").disabled = Boolean(r.closure);
@@ -536,8 +537,8 @@ guardRender("productsList", loadProducts);
       ...Object.entries(r.expense_by_category).map(([c, v]) => [c, v]), ["Total des dépenses d'exploitation", t.expenses], ["Marge réelle", t.margin], [],
       ["COMPARATIF"], ["Exercice", "Recettes", "Coût des ventes", "Dépenses", "Marge"], ...r.comparison.map((c) => [String(c.year), c.revenue, c.cost, c.expenses, c.margin]), [],
       ["DÉTAIL MENSUEL"], ["Mois", "Recettes", "Coût des ventes", "Dépenses", "Marge"], ...r.months.map((m) => [MONTHS[m.month - 1], m.revenue, m.cost, m.expenses, m.margin]), [],
-      ["DÉTAIL PAR PRODUIT"], ["Produit", "Stock initial", "Entrées", "Vendus", "Ventes", "Coût", "Marge", "Stock final"],
-      ...r.products.map((x) => [x.name, x.stock_start, x.entries, x.sold_qty, x.sales_amount, x.sales_cost, x.margin, x.stock_end]), [],
+      ["DÉTAIL PAR PRODUIT"], ["Produit", "Stock initial", "Entrées", "Vendus comptant", "Vendus à crédit", "Ventes comptant", "Ventes à crédit", "Coût", "Marge", "Stock final"],
+      ...r.products.map((x) => [x.name, x.stock_start, x.entries, x.sold_qty, x.credit_qty || 0, x.sales_amount, x.credit_amount || 0, (Number(x.sales_cost) || 0) + (Number(x.credit_cost) || 0), x.margin, x.stock_end]), [],
       ["État de gestion établi à partir des données saisies par le gérant dans Margeo, non certifié par un expert-comptable."],
     ];
     const csv = "\uFEFF" + rows.map((x) => x.map(cell).join(";")).join("\n");
@@ -559,4 +560,52 @@ guardRender("productsList", loadProducts);
     baseGo(view, fromHistory);
     if (view === "annual" && currentUser) { loadProfile(); showReport(); }
   };
+})();
+
+/* ---------- Vente à crédit rattachée à un produit ---------- */
+function fillCredProducts() {
+  const sel = $("credProduct");
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">-- Aucun (crédit libre) --</option>' +
+    productsCache.map((p) => `<option value="${Number(p.id)}">${escapeHtml(p.name)} (stock ${Number(p.stock_quantity)})</option>`).join("");
+  if (prev) sel.value = prev;
+}
+(function () {
+  const form = $("creditForm");
+  const submitBtn = form.querySelector('button[type="submit"]');
+  const box = document.createElement("div");
+  box.innerHTML = '<label for="credProduct">Produit vendu à crédit (optionnel)</label><select id="credProduct"></select>' +
+    '<label for="credQty">Quantité</label><input id="credQty" type="number" min="1" step="1" value="1" inputmode="numeric" />';
+  form.insertBefore(box, submitBtn);
+  fillCredProducts();
+
+  const autofill = () => {
+    const p = productsCache.find((v) => String(v.id) === $("credProduct").value);
+    if (!p) return;
+    const q = Math.max(parseInt($("credQty").value, 10) || 1, 1);
+    $("credTotal").value = Number(p.price) * q;
+    $("credDesc").value = `${p.name} × ${q}`;
+  };
+  $("credProduct").addEventListener("change", autofill);
+  $("credQty").addEventListener("input", autofill);
+
+  form.addEventListener("submit", async (e) => {
+    const pid = $("credProduct").value;
+    if (!pid) return; // crédit libre : comportement d'origine
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    submitBtn.disabled = true;
+    try {
+      await api("/api/credits", { method: "POST", body: {
+        client_name: $("credClientName").value.trim(), client_phone: $("credClientPhone").value.trim(), description: $("credDesc").value.trim(),
+        total_amount: Number($("credTotal").value), paid_amount: Number($("credPaid").value || 0), due_date: $("credDueDate").value || null,
+        product_id: Number(pid), quantity: parseInt($("credQty").value, 10) } });
+      form.reset();
+      fillCredProducts();
+      await Promise.all([loadCredits(), loadPayments(), loadSummary(), loadProducts()]);
+      toast("Crédit enregistré, stock mis à jour.");
+    } catch (err) { toast(err.message, true); }
+    finally { submitBtn.disabled = false; }
+  }, true);
 })();
