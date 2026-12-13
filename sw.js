@@ -1,7 +1,7 @@
 // Margeo service worker : coquille de l'application disponible hors-ligne.
 // Les appels API (Render) et Supabase ne sont JAMAIS mis en cache ici : les données sont gérées par l'application.
-const CACHE = "margeo-shell-v3";
-const SHELL = ["./", "index.html", "manifest.json"];
+const CACHE = "margeo-shell-v4";
+const SHELL = ["./", "index.html", "margeo-edit.js", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
@@ -26,8 +26,10 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return; // API, Supabase, FedaPay : réseau direct
 
   // Pages et fichiers du site : réseau d'abord, cache en secours.
+  // CORRECTION : seule une navigation retombe sur index.html ; un script ou une image manquants ne reçoivent plus du HTML.
   e.respondWith(
-    fetch(req).then((r) => { if (r.ok) caches.open(CACHE).then((c) => c.put(req, r.clone())); return r; })
-      .catch(() => caches.match(req).then((m) => m || caches.match("index.html")))
+    fetch(req)
+      .then((r) => { if (r.ok && r.type === "basic") { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return r; })
+      .catch(() => caches.match(req).then((m) => m || (req.mode === "navigate" ? caches.match("index.html") : Response.error())))
   );
 });
