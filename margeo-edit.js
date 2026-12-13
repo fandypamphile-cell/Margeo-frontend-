@@ -609,3 +609,104 @@ function fillCredProducts() {
     finally { submitBtn.disabled = false; }
   }, true);
 })();
+
+/* ---------- Offre Gratuite, essai Premium de 14 jours et message d'achat ---------- */
+var PLAN = null;
+
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".mg-msg{white-space:pre-line}" +
+    ".plan-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:#172554;border:1px solid #3b82f6;color:#dbeafe;font-size:14px}" +
+    ".plan-banner.show{display:flex}.plan-banner button{width:auto;margin:0;padding:8px 12px;font-size:13px;background:#3b82f6;color:#fff}";
+  document.head.appendChild(st);
+
+  // Bandeau en haut du tableau de bord
+  const banner = document.createElement("div");
+  banner.id = "planBanner";
+  banner.className = "plan-banner";
+  $("view-dashboard").insertBefore(banner, $("view-dashboard").firstChild);
+})();
+
+var paywallOpen = false;
+async function paywall(reason) {
+  if (paywallOpen) return;
+  paywallOpen = true;
+  const price = PLAN ? Number(PLAN.price) : 5000;
+  const lead = reason && reason.length < 220 ? reason : "Cette fonction fait partie du Pack Premium.";
+  const v = await mgDialog({
+    title: "Passez au Pack Premium",
+    message: `${lead}\n\nAvec le Pack Premium :\n• Clients, crédits et produits illimités\n• Dossier annuel pour banques, micro-finance et appels d'offres\n• Exports comptables et reçus à votre nom\n\n${price.toLocaleString("fr-FR")} XOF par mois, ou ${(price * 10).toLocaleString("fr-FR")} XOF par an (2 mois offerts). Paiement par Mobile Money ou carte.`,
+    okText: "Voir le Pack Premium",
+  });
+  paywallOpen = false;
+  if (v) go("account");
+}
+
+// Tout message d'erreur qui parle du Pack Premium devient une invitation claire à s'abonner.
+const baseToast = toast;
+toast = function (text, isError = false) {
+  if (isError && /Pack Premium/.test(String(text))) { paywall(String(text)); return; }
+  baseToast(text, isError);
+};
+
+function applyPlanUI() {
+  if (!PLAN) return;
+  const b = $("planBadge"), t = $("premiumStatusText"), banner = $("planBanner");
+  const price = Number(PLAN.price).toLocaleString("fr-FR");
+  const limits = `${PLAN.clients} / ${PLAN.clientsLimit} clients • ${PLAN.credits} / ${PLAN.creditsLimit} crédits en cours • ${PLAN.products} / ${PLAN.productsLimit} produits`;
+  banner.classList.remove("show");
+  if (PLAN.plan === "trial") {
+    b.textContent = `Essai Premium : ${PLAN.daysLeft} j`;
+    b.className = "badge pending";
+    t.innerHTML = `Essai Premium gratuit : il vous reste <strong>${PLAN.daysLeft} jour${PLAN.daysLeft > 1 ? "s" : ""}</strong>. Tout est ouvert. Ensuite : ${escapeHtml(limits)}, sans dossier annuel ni exports comptables. Premium : ${price} XOF/mois.`;
+    banner.innerHTML = `<span>&#127873; <strong>Essai Premium gratuit</strong> : ${PLAN.daysLeft} jour${PLAN.daysLeft > 1 ? "s" : ""} restant${PLAN.daysLeft > 1 ? "s" : ""}. Testez le dossier annuel et les exports.</span><button type="button" data-go="account">Voir l'offre</button>`;
+    banner.classList.add("show");
+  } else if (PLAN.plan === "free") {
+    b.textContent = "Offre Gratuite";
+    b.className = "badge inactive";
+    t.innerHTML = `Offre gratuite (essai terminé) : ${escapeHtml(limits)}. Premium : ${price} XOF/mois, avec dossier annuel et exports comptables.`;
+    banner.innerHTML = `<span>&#128081; <strong>Offre gratuite</strong> : passez au Premium pour lever les limites et ouvrir le dossier annuel.</span><button type="button" data-go="account">Passer au Premium</button>`;
+    banner.classList.add("show");
+  }
+}
+
+// On lit le plan dans la synthèse déjà chargée par l'application, sans requête supplémentaire.
+const baseApi = api;
+api = async function (path, opts) {
+  const res = await baseApi(path, opts);
+  if (path === "/api/summary") {
+    res.clone().json().then((s) => {
+      PLAN = { plan: s.plan, daysLeft: s.trial_days_left, price: s.premium_plan_amount,
+        clients: s.total_clients, clientsLimit: s.free_plan_limit, credits: s.active_credits, creditsLimit: s.free_credits_limit,
+        products: s.total_products, productsLimit: s.free_products_limit };
+      setTimeout(applyPlanUI, 0); // après la mise à jour d'origine de l'écran
+    }).catch(() => {});
+  }
+  return res;
+};
+
+// Dossier annuel : on bloque l'ouverture dès que l'on sait que l'essai est terminé (le serveur bloque dans tous les cas).
+const goBeforePlan = go;
+go = function (view, fromHistory) {
+  if (view === "annual" && PLAN && PLAN.plan === "free") { paywall("Le dossier annuel est réservé au Pack Premium."); return; }
+  goBeforePlan(view, fromHistory);
+};
+
+// Reçus à son nom : réservés au Premium après l'essai.
+const baseShowReceipt = showReceipt;
+showReceipt = function (i) {
+  if (PLAN && PLAN.plan === "free") { paywall("Les reçus à votre nom sont réservés au Pack Premium."); return; }
+  baseShowReceipt(i);
+};
+
+/* ---------- File hors-ligne propre à chaque utilisateur (sans modifier index.html) ----------
+   L'application range ses opérations en attente sous la clé "mg:queue". On l'associe ici à l'identifiant du compte connecté :
+   chaque compte a sa propre liste, et une opération ne part jamais sur le compte d'une autre personne. */
+(function () {
+  const rawGet = Storage.prototype.getItem, rawSet = Storage.prototype.setItem, rawRemove = Storage.prototype.removeItem;
+  const map = (store, k) => (store === localStorage && k === "mg:queue" ? "mg:queue:" + (currentUser ? currentUser.id : "anon") : k);
+  Storage.prototype.getItem = function (k) { return rawGet.call(this, map(this, k)); };
+  Storage.prototype.setItem = function (k, v) { return rawSet.call(this, map(this, k), v); };
+  Storage.prototype.removeItem = function (k) { return rawRemove.call(this, map(this, k)); };
+  renderOfflineBar();
+})();
