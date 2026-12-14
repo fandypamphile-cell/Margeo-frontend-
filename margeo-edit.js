@@ -710,3 +710,60 @@ showReceipt = function (i) {
   Storage.prototype.removeItem = function (k) { return rawRemove.call(this, map(this, k)); };
   renderOfflineBar();
 })();
+
+/* ---------- CAPTCHA anti-robots (Cloudflare Turnstile) ----------
+   Inactif tant que TURNSTILE_SITE_KEY est vide : l'application fonctionne alors exactement comme avant.
+   La clé du site est publique. La clé secrète se saisit UNIQUEMENT dans Supabase, jamais ici. */
+var TURNSTILE_SITE_KEY = "";
+
+(function () {
+  if (!TURNSTILE_SITE_KEY) return;
+  let token = "", widgetId = null;
+  const btn = $("authSubmitBtn");
+  const box = document.createElement("div");
+  box.id = "captchaBox";
+  box.style.margin = "12px 0 0";
+  btn.parentNode.insertBefore(box, btn);
+
+  // Sécurité : si le widget ne se charge pas, le bouton se débloque (l'inscription reste possible tant que Supabase n'impose pas le CAPTCHA).
+  btn.disabled = true;
+  const unlock = () => { btn.disabled = false; };
+  const failSafe = setTimeout(unlock, 12000);
+
+  const script = document.createElement("script");
+  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.async = true;
+  script.defer = true;
+  script.onload = () => {
+    widgetId = turnstile.render(box, {
+      sitekey: TURNSTILE_SITE_KEY, theme: "dark", language: "fr",
+      callback: (t) => { token = t; clearTimeout(failSafe); unlock(); },
+      "expired-callback": () => { token = ""; btn.disabled = true; },
+      "error-callback": () => { token = ""; unlock(); },
+    });
+  };
+  script.onerror = unlock;
+  document.head.appendChild(script);
+
+  // Un jeton ne sert qu'une fois : on relance le test après chaque tentative.
+  const renew = () => {
+    token = "";
+    if (widgetId !== null && window.turnstile) { btn.disabled = true; turnstile.reset(widgetId); setTimeout(unlock, 12000); }
+  };
+
+  const auth = supabaseClient.auth;
+  const original = {
+    signUp: auth.signUp.bind(auth),
+    signInWithPassword: auth.signInWithPassword.bind(auth),
+    resetPasswordForEmail: auth.resetPasswordForEmail.bind(auth),
+  };
+  auth.signUp = async (c) => {
+    try { return await original.signUp({ ...c, options: { ...c.options, captchaToken: token || undefined } }); } finally { renew(); }
+  };
+  auth.signInWithPassword = async (c) => {
+    try { return await original.signInWithPassword({ ...c, options: { ...c.options, captchaToken: token || undefined } }); } finally { renew(); }
+  };
+  auth.resetPasswordForEmail = async (email, opts) => {
+    try { return await original.resetPasswordForEmail(email, { ...opts, captchaToken: token || undefined }); } finally { renew(); }
+  };
+})();
