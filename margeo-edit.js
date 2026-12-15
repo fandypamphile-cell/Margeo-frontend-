@@ -767,3 +767,50 @@ var TURNSTILE_SITE_KEY = "0x4AAAAAAGvDWpYqDlVhA4fa";
     try { return await original.resetPasswordForEmail(email, { ...opts, captchaToken: token || undefined }); } finally { renew(); }
   };
 })();
+
+/* ---------- Inscription avec une adresse déjà utilisée : erreur affichée sous le champ e-mail ---------- */
+(function () {
+  const input = $("authEmailInput");
+  const err = document.createElement("div");
+  err.id = "emailExistsError";
+  err.setAttribute("role", "alert");
+  err.style.cssText = "display:none;color:#fca5a5;font-size:13px;margin-top:6px;line-height:1.4;";
+  input.parentNode.insertBefore(err, input.nextSibling);
+  const st = document.createElement("style");
+  st.textContent = "#authEmailInput.input-error{border-color:#ef4444!important}";
+  document.head.appendChild(st);
+
+  const clear = () => { err.style.display = "none"; input.classList.remove("input-error"); };
+  const show = () => {
+    err.textContent = "Un compte existe déjà avec cette adresse e-mail. Connectez-vous, ou utilisez « Mot de passe oublié ».";
+    err.style.display = "block";
+    input.classList.add("input-error");
+    input.focus();
+  };
+  input.addEventListener("input", clear);
+  $("tabLogin").addEventListener("click", clear);
+
+  // Supabase répond « succès » sans e-mail quand l'adresse a déjà un compte confirmé : la liste d'identités est alors vide.
+  const auth = supabaseClient.auth;
+  const previous = auth.signUp.bind(auth);
+  let existing = false;
+  auth.signUp = async (c) => {
+    existing = false;
+    clear();
+    const r = await previous(c);
+    const ids = r && r.data && r.data.user && r.data.user.identities;
+    if (r && !r.error && Array.isArray(ids) && ids.length === 0) existing = true;
+    return r;
+  };
+  const baseShowBox = showBox;
+  showBox = function (el, text, isError) {
+    const t = String(text);
+    if ((existing && /^Compte créé/.test(t)) || /already (been )?registered/i.test(t)) {
+      existing = false;
+      el.style.display = "none"; // pas de message général : l'erreur s'affiche sous le champ e-mail
+      show();
+      return;
+    }
+    baseShowBox(el, text, isError);
+  };
+})();
