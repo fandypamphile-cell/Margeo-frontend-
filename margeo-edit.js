@@ -374,6 +374,203 @@ guardRender("productsList", loadProducts);
   wrap.innerHTML = '<button type="button" id="deleteAccountBtn" class="danger">Supprimer mon compte et mes données</button>' +
     '<div class="sub" style="margin:8px 0 0;font-size:12px;">Suppression définitive. <a href="confidentialite.html#suppression" target="_blank" rel="noopener" style="color:#93c5fd;">En savoir plus</a></div>';
   logout.parentNode.insertBefore(wrap, logout);
+  $("delet box.className = "installment-list mv-box"; row.appendChild(box); }
+  box.textContent = "Chargement...";
+  try {
+    const data = await apiJson(`/api/products/${id}/movements`);
+    movementsCache[id] = data;
+    box.innerHTML = data.length === 0
+      ? "Aucun mouvement enregistré pour ce produit."
+      : data.map((m) => {
+          const q = Number(m.quantity);
+          const qtxt = m.kind === "adjust" ? `${q > 0 ? "+" : ""}${q}` : `×${q}`;
+          const amt = m.kind === "adjust" || m.kind === "out" ? "" : ` • ${formatAmount(m.amount)}`;
+          const actions = m.kind === "adjust" || m.kind === "credit" ? "" : `<div class="item-actions">
+            <button type="button" class="sm secondary" data-mv-edit="${Number(m.id)}" data-pid="${Number(id)}">Modifier</button>
+            <button type="button" class="sm danger" data-mv-del="${Number(m.id)}" data-pid="${Number(id)}">Annuler</button></div>`;
+          return `<div style="padding:6px 0;border-bottom:1px dashed #334155;">
+            ${escapeHtml(formatDateFr(m.created_at) || "")} • <strong>${escapeHtml(MV_LABELS[m.kind] || m.kind)}</strong> ${qtxt}${amt}${actions}</div>`;
+        }).join("");
+  } catch (err) { box.textContent = err.message; }
+}
+
+$("productsList").addEventListener("click", async (e) => {
+  const h = e.target.closest("[data-prod-hist]");
+  const ed = e.target.closest("[data-mv-edit]");
+  const del = e.target.closest("[data-mv-del]");
+  if (!h && !ed && !del) return;
+  try {
+    if (h) {
+      const id = Number(h.dataset.prodHist);
+      const existing = h.closest(".item-row").querySelector(".mv-box");
+      if (existing) { existing.remove(); openHistory = null; return; }
+      openHistory = id;
+      await showMovements(id);
+      return;
+    }
+    const b = ed || del;
+    const mvId = Number(b.dataset.mvEdit || b.dataset.mvDel);
+    const pid = Number(b.dataset.pid);
+    const m = (movementsCache[pid] || []).find((v) => Number(v.id) === mvId);
+    if (!m) return;
+    if (del) {
+      if (!(await mgConfirm("Annuler ce mouvement ? Le stock et les montants liés seront remis comme avant.", "Annuler le mouvement"))) return;
+      await api(`/api/movements/${mvId}`, { method: "DELETE" });
+    } else {
+      const fields = [{ label: "Quantité", value: m.quantity, type: "number", int: true }];
+      if (m.kind !== "out") fields.push({ label: m.kind === "sale" ? "Montant total encaissé (XOF)" : "Coût d'achat total (XOF)", value: m.amount, type: "number" });
+      const v = await mgDialog({ title: "Modifier le mouvement", fields, okText: "Enregistrer" });
+      if (!v) return;
+      const body = { quantity: parseInt(v[0], 10) };
+      if (m.kind !== "out") body.amount = Number(v[1]);
+      await api(`/api/movements/${mvId}`, { method: "PUT", body });
+    }
+    await refreshStock(pid);
+    toast("Mouvement mis à jour.");
+  } catch (err) { toast(err.message, true); }
+});
+
+$("productsList").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-prod-edit]");
+  const qty = e.target.closest("[data-prod-qty]");
+  const del = e.target.closest("[data-prod-del]");
+  if (!ed && !qty && !del) return;
+  const btn = ed || qty || del;
+  const id = Number(btn.dataset.prodEdit || btn.dataset.prodQty || btn.dataset.prodDel);
+  const p = productsCache.find((v) => Number(v.id) === id);
+  if (!p) return;
+  try {
+    if (del) {
+      if (!(await mgConfirm(`Supprimer « ${p.name} » du stock ? Les ventes déjà enregistrées ne sont pas modifiées.`, "Supprimer"))) return;
+      btn.disabled = true;
+      await api(`/api/products/${id}`, { method: "DELETE" });
+    } else if (qty) {
+      const v = await mgDialog({ title: `Corriger le stock : ${p.name}`, okText: "Enregistrer",
+        fields: [{ label: "Quantité réelle en stock", value: p.stock_quantity, type: "number", int: true }] });
+      if (!v) return;
+      btn.disabled = true;
+      await api(`/api/products/${id}`, { method: "PUT", body: { stock_quantity: parseInt(v[0], 10) } });
+    } else {
+      const v = await mgDialog({ title: "Modifier le produit", okText: "Enregistrer",
+        fields: [{ label: "Nom du produit", value: p.name }, { label: "Prix de vente unitaire (XOF)", value: p.price, type: "number" },
+                 { label: "Prix d'achat unitaire (XOF)", value: p.cost_price, type: "number" }] });
+      if (!v) return;
+      btn.disabled = true;
+      await api(`/api/products/${id}`, { method: "PUT", body: { name: v[0].trim(), price: Number(v[1]), cost_price: Number(v[2]) } });
+    }
+    await refreshStock(id);
+    toast("Stock mis à jour.");
+  } catch (err) { toast(err.message, true); btn.disabled = false; }
+});
+
+/* ---------- Crédits : acompte (remplace la fenêtre du navigateur) ---------- */
+$("creditsList").addEventListener("click", async (e) => {
+  const partial = e.target.closest("[data-credit-partial]");
+  if (!partial) return;
+  e.stopPropagation();
+  const id = Number(partial.dataset.creditPartial);
+  try {
+    const v = await mgDialog({ title: "Ajouter un acompte", okText: "Encaisser",
+      fields: [{ label: "Montant de l'acompte encaissé (XOF)", value: "", type: "number" }] });
+    if (!v) return;
+    const amount = Number(v[0]);
+    if (!Number.isFinite(amount) || amount <= 0) return toast("Montant invalide.", true);
+    partial.disabled = true;
+    await api(`/api/credits/${id}/settle`, { method: "POST", body: { add_amount: amount } });
+    await Promise.all([loadCredits(), loadPayments(), loadSummary()]);
+    toast("Encaissement enregistré.");
+  } catch (err) { toast(err.message, true); partial.disabled = false; }
+}, true);
+
+/* ---------- Déconnexion : confirmation interne s'il reste des opérations hors-ligne ---------- */
+$("logoutBtn").addEventListener("click", async (e) => {
+  const pending = readQueue().length;
+  if (!pending) return; // aucun cas particulier : le comportement d'origine s'applique
+  e.stopImmediatePropagation();
+  if (!(await mgConfirm(`${pending} opération(s) hors-ligne ne sont pas encore synchronisées et seront perdues. Se déconnecter quand même ?`, "Se déconnecter"))) return;
+  isRecoverySession = false;
+  await supabaseClient.auth.signOut().catch(() => {});
+  Object.keys(localStorage).filter((k) => k.startsWith("mg:")).forEach((k) => localStorage.removeItem(k));
+  updateSessionUI(null);
+  go("home");
+  renderOfflineBar();
+}, true);
+
+/* ---------- Images de l'accueil ----------
+   Dépose les images dans le dossier "img" à côté de index.html. Un champ vide garde l'illustration actuelle. */
+var HOME_PHOTOS = {
+  dashboard: "img/dashboard.webp",
+  credits: "",
+  stock: "img/stock.webp",
+  clients: "img/clients.webp",
+  expenses: "",
+  payments: "",
+  exports: "img/exports.webp",
+  premium: "img/premium.webp",
+};
+
+function renderHome() {
+  $("adsColumns").innerHTML = SERVICES.map((s) => {
+    const photo = HOME_PHOTOS[s.id] || s.photo;
+    return `<article class="ad">
+      <div class="ad-media">${photo ? `<img src="${escapeHtml(photo)}" alt="${escapeHtml(s.hook)}" data-sid="${escapeHtml(s.id)}" loading="lazy" decoding="async" />` : ART[s.id]()}</div>
+      <div class="ad-body"><span class="ad-tag">${escapeHtml(s.tag)}</span><h3>${escapeHtml(s.hook)}</h3><p>${escapeHtml(s.text)}</p>
+        <ul>${s.points.map((p) => `<li>${escapeHtml(p)}</li>`).join("")}</ul>
+        <button type="button" class="ad-cta" data-go="${s.view}">${escapeHtml(s.cta)}</button></div></article>`;
+  }).join("");
+  document.querySelectorAll("#adsColumns img").forEach((img) => img.addEventListener("error", () => {
+    const s = SERVICES.find((x) => x.id === img.dataset.sid);
+    if (s) img.closest(".ad-media").innerHTML = ART[s.id]();
+  }, { once: true }));
+}
+renderHome();
+
+/* ---------- Images dans chaque sous-menu (bannière photo, seulement si une photo existe) ---------- */
+var SECTION_IMAGES = {
+  dashboard: "dashboard", clients: "clients", subscriptions: "clients", stock: "stock",
+  expenses: "expenses", credits: "credits", payments: "payments", exports: "exports", account: "premium",
+};
+(function () {
+  const st = document.createElement("style");
+  st.textContent = ".view-banner{border-radius:14px;overflow:hidden;margin-bottom:14px;background:#0f172a;border:1px solid #334155;line-height:0}" +
+    ".view-banner img{width:100%;height:150px;object-fit:cover;display:block}";
+  document.head.appendChild(st);
+})();
+function renderSectionBanners() {
+  Object.keys(SECTION_IMAGES).forEach((view) => {
+    const sec = $(`view-${view}`);
+    if (!sec) return;
+    const old = sec.querySelector(":scope > .view-banner");
+    if (old) old.remove();
+    const photo = HOME_PHOTOS[SECTION_IMAGES[view]];
+    if (!photo) return;
+    const box = document.createElement("div");
+    box.className = "view-banner";
+    const img = document.createElement("img");
+    img.src = photo; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+    img.addEventListener("error", () => box.remove(), { once: true });
+    box.appendChild(img);
+    sec.insertBefore(box, sec.firstChild);
+  });
+}
+renderSectionBanners();
+
+/* ---------- Sécurité d'affichage : si l'ancien affichage arrive en dernier, on remet le nouveau ---------- */
+function guardRender(id, render) {
+  const el = $(id);
+  new MutationObserver(() => { if (!el.querySelector("[data-edit-v2]")) render(); }).observe(el, { childList: true });
+  if (currentUser && !el.querySelector("[data-edit-v2]")) render();
+}
+guardRender("expensesList", loadExpenses);
+guardRender("productsList", loadProducts);
+
+/* ---------- Suppression du compte (exigée par Google Play) ---------- */
+(function () {
+  const logout = $("logoutBtn");
+  const wrap = document.createElement("div");
+  wrap.innerHTML = '<button type="button" id="deleteAccountBtn" class="danger">Supprimer mon compte et mes données</button>' +
+    '<div class="sub" style="margin:8px 0 0;font-size:12px;">Suppression définitive. <a href="confidentialite.html#suppression" target="_blank" rel="noopener" style="color:#93c5fd;">En savoir plus</a></div>';
+  logout.parentNode.insertBefore(wrap, logout);
   $("deleteAccountBtn").addEventListener("click", async () => {
     const v = await mgDialog({
       title: "Supprimer mon compte",
