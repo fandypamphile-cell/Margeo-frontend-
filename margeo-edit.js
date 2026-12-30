@@ -1,6 +1,18 @@
 /* Margeo : dépenses et stock modifiables, quantités, historique des mouvements,
    fenêtres de saisie internes (sans le nom du site) et images. Chargé après le script principal de index.html. */
 
+/* ---------- Thème clair : feuille de style et couleur de la barre du navigateur ---------- */
+(function () {
+  if (!document.querySelector('link[href*="theme-clair"]')) {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "theme-clair.css";
+    document.head.appendChild(l);
+  }
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", "#ffffff");
+})();
+
 var expensesCache = [], productsCache = [], movementsCache = {}, openHistory = null;
 var MV_LABELS = { in: "Entrée", sale: "Vente", out: "Sortie", adjust: "Correction", credit: "Vente à crédit" };
 var V2 = '<span data-edit-v2 hidden></span>'; // marqueur : permet de détecter l'ancien affichage
@@ -8,9 +20,9 @@ var V2 = '<span data-edit-v2 hidden></span>'; // marqueur : permet de détecter 
 /* ---------- Fenêtres de saisie et de confirmation internes à Margeo ---------- */
 (function () {
   const st = document.createElement("style");
-  st.textContent = ".mg-modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;overflow-y:auto}" +
-    ".mg-box{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px;width:100%;max-width:420px}" +
-    ".mg-box h3{margin:0 0 6px;font-size:17px}.mg-msg{color:#cbd5e1;font-size:14px;line-height:1.5}" +
+  st.textContent = ".mg-modal{position:fixed;inset:0;z-index:100;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;overflow-y:auto}" +
+    ".mg-box{background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:16px;padding:18px;width:100%;max-width:420px;box-shadow:0 12px 32px rgba(17,24,39,.18)}" +
+    ".mg-box h3{margin:0 0 6px;font-size:17px}.mg-msg{color:#4b5563;font-size:14px;line-height:1.5}" +
     ".mg-actions{display:flex;gap:8px;margin-top:14px}.mg-actions button{margin-top:0}";
   document.head.appendChild(st);
 })();
@@ -191,7 +203,7 @@ async function showMovements(id) {
           const actions = m.kind === "adjust" || m.kind === "credit" ? "" : `<div class="item-actions">
             <button type="button" class="sm secondary" data-mv-edit="${Number(m.id)}" data-pid="${Number(id)}">Modifier</button>
             <button type="button" class="sm danger" data-mv-del="${Number(m.id)}" data-pid="${Number(id)}">Annuler</button></div>`;
-          return `<div style="padding:6px 0;border-bottom:1px dashed #334155;">
+          return `<div style="padding:6px 0;border-bottom:1px dashed #e5e7eb;">
             ${escapeHtml(formatDateFr(m.created_at) || "")} • <strong>${escapeHtml(MV_LABELS[m.kind] || m.kind)}</strong> ${qtxt}${amt}${actions}</div>`;
         }).join("");
   } catch (err) { box.textContent = err.message; }
@@ -335,7 +347,7 @@ var SECTION_IMAGES = {
 };
 (function () {
   const st = document.createElement("style");
-  st.textContent = ".view-banner{border-radius:14px;overflow:hidden;margin-bottom:14px;background:#0f172a;border:1px solid #334155;line-height:0}" +
+  st.textContent = ".view-banner{border-radius:14px;overflow:hidden;margin-bottom:14px;background:#f3f4f6;border:1px solid #e5e7eb;line-height:0}" +
     ".view-banner img{width:100%;height:150px;object-fit:cover;display:block}";
   document.head.appendChild(st);
 })();
@@ -616,8 +628,8 @@ var PLAN = null;
 (function () {
   const st = document.createElement("style");
   st.textContent = ".mg-msg{white-space:pre-line}" +
-    ".plan-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:#172554;border:1px solid #3b82f6;color:#dbeafe;font-size:14px}" +
-    ".plan-banner.show{display:flex}.plan-banner button{width:auto;margin:0;padding:8px 12px;font-size:13px;background:#3b82f6;color:#fff}";
+    ".plan-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:12px 14px;border-radius:12px;background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;font-size:14px}" +
+    ".plan-banner.show{display:flex}.plan-banner button{width:auto;margin:0;padding:8px 12px;font-size:13px;background:#1d4ed8;color:#fff}";
   document.head.appendChild(st);
 
   // Bandeau en haut du tableau de bord
@@ -736,7 +748,7 @@ var TURNSTILE_SITE_KEY = "0x4AAAAAAGvDWpYqDlVhA4fa";
   script.defer = true;
   script.onload = () => {
     widgetId = turnstile.render(box, {
-      sitekey: TURNSTILE_SITE_KEY, theme: "dark", language: "fr",
+      sitekey: TURNSTILE_SITE_KEY, theme: "light", language: "fr",
       callback: (t) => { token = t; clearTimeout(failSafe); unlock(); },
       "expired-callback": () => { token = ""; btn.disabled = true; },
       "error-callback": () => { token = ""; unlock(); },
@@ -774,7 +786,7 @@ var TURNSTILE_SITE_KEY = "0x4AAAAAAGvDWpYqDlVhA4fa";
   const err = document.createElement("div");
   err.id = "emailExistsError";
   err.setAttribute("role", "alert");
-  err.style.cssText = "display:none;color:#fca5a5;font-size:13px;margin-top:6px;line-height:1.4;";
+  err.style.cssText = "display:none;color:#b91c1c;font-size:13px;margin-top:6px;line-height:1.4;";
   input.parentNode.insertBefore(err, input.nextSibling);
   const st = document.createElement("style");
   st.textContent = "#authEmailInput.input-error{border-color:#ef4444!important}";
@@ -814,3 +826,13 @@ var TURNSTILE_SITE_KEY = "0x4AAAAAAGvDWpYqDlVhA4fa";
     baseShowBox(el, text, isError);
   };
 })();
+
+/* ---------- Mentions légales (remplace le texte à compléter d'index.html) ---------- */
+LEGAL_DOCS.mentions.content =
+  "Éditeur : FANDY, entreprise individuelle\n" +
+  "Statut : entreprise individuelle\n" +
+  "IFU : 0202271804280\n" +
+  "Adresse : Cotonou, Bénin\n" +
+  "Contact : fandypamphile@gmail.com\n" +
+  "Responsable de la publication : FANDY\n" +
+  "Hébergement : Render (site et serveur) • Base de données et authentification : Supabase • Paiement du Pack Premium : FedaPay";
