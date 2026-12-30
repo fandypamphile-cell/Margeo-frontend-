@@ -1,7 +1,7 @@
 // Margeo service worker : coquille de l'application disponible hors-ligne.
 // Les appels API (Render) et Supabase ne sont JAMAIS mis en cache ici : les données sont gérées par l'application.
-const CACHE = "margeo-shell-v4";
-const SHELL = ["./", "index.html", "margeo-edit.js", "manifest.json", "icon-192.png", "icon-512.png"];
+const CACHE = "margeo-shell-v5";
+const SHELL = ["./", "index.html", "margeo-edit.js", "theme-clair.css", "manifest.json", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
