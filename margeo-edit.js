@@ -835,4 +835,4 @@ LEGAL_DOCS.mentions.content =
   "Adresse : Cotonou, Bénin\n" +
   "Contact : fandypamphile@gmail.com\n" +
   "Responsable de la publication : FANDY\n" +
-  /* ---------- Suppression du compte (exigée par Google Play) ---------- */
+  "Hébergement : Render (site et serveur) • Base de données et authentification : Supabase • Paiement du Pack Premium : FedaPay";
